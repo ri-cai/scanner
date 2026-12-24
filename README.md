@@ -1,48 +1,86 @@
-# Scan
+# Flashcards: your own copy
 
-An all-in-one scanner, PDF maker and file transfer for your phone and computer. Turn photos into PDFs, merge PDFs and photos in any page order, and send any file between your devices. Everything is stored in a private GitHub repository of yours, not on your phone, and you can open, download or delete it from either device.
+Your flashcard app, running on your own free GitHub website. It opens like an app from your home screen, works without internet, and keeps your phone and computer in sync through a private GitHub repository.
 
-## Set it up
+## What's in this folder
 
-You already know the routine from Flashcards. It takes about 5 minutes, and is easiest on a computer.
+| File | What it does |
+|---|---|
+| `index.html` | The app |
+| `sw.js` | Lets the app open without internet |
+| `manifest.webmanifest` and the four `.png` files | The app's name and home-screen icon |
+| `README.md` | This guide |
 
-### 1. Put the app online
-1. On GitHub, click **+ › New repository**. Name it `scan`, choose **Public**, and click **Create repository**.
-2. Click **uploading an existing file**, drag in all 13 files from this folder (the app, its two PDF tools and their licences, and the icons), and click **Commit changes**.
-3. Go to **Settings › Pages**. Under **Build and deployment**, set **Source** to **Deploy from a branch**, choose **main** and **/(root)**, and click **Save**.
-4. After a minute or two the app is at `https://yourname.github.io/scan/`. On your iPhone, open it in Safari or Edge and tap **Share › Add to Home Screen**.
+## Step 1. Put the app online
 
-### 2. Make a private repository for your files
-Click **+ › New repository**. Name it `scan-files`, choose **Private**, tick **Add a README file**, and click **Create repository**.
+Free, about 5 minutes, easiest on a computer.
 
-### 3. Let your token open it
-You can reuse your Flashcards token, which stays exactly the same:
-1. Click your profile picture, then **Settings › Developer settings › Personal access tokens › Fine-grained tokens**, and click your Flashcards token.
-2. Click **Edit**. Under **Repository access**, add `scan-files` next to `flashcards-data`, then save.
+1. Go to [github.com](https://github.com) and sign up for a free account. Your username will be part of your app's link.
+2. Click **+** (top right), then **New repository**.
+   - Repository name: `flashcards`
+   - Choose **Public**. GitHub's free website hosting needs a public repository. Only the app goes here, never your cards.
+   - Click **Create repository**.
+3. On the next page, click the link **uploading an existing file**. Drag in every file from this folder, then click **Commit changes**.
+4. Click **Settings** (top of the repository), then **Pages** in the left menu, under "Code and automation".
+   Under **Build and deployment**, set **Source** to **Deploy from a branch**, choose **main** and **/(root)**, and click **Save**.
+5. Wait a minute or two, then refresh. The page shows your link, like `https://yourname.github.io/flashcards/`. That's your app.
 
-(Or make a new token the same way as before: only `scan-files`, with **Contents: Read and write**.)
+## Step 2. Put it on your iPhone
 
-### 4. Connect your phone and computer
-Open the app on each device, type `yourname/scan-files`, paste the token, and tap **Connect**.
+1. Open your link in Safari or Edge.
+2. Tap **Share**, then **Add to Home Screen**, then **Add**.
 
-## Using it
+Open it from the new icon from now on.
 
-### Make a PDF
-- **Add pages:** on your phone, tap **Take photo** for each page or **Choose photos** from your library. On a computer, use **Add photos** or drop photos on **Make a PDF**. Photos can be JPEG, PNG, WebP, GIF, BMP or AVIF. iPhone photos (HEIC) are converted automatically when you pick them on your iPhone.
-- **Merge PDFs:** **Add a PDF** adds every page of a PDF from your device. In **Files**, **Add to PDF** does the same for a PDF or photo you’ve already stored. You can mix PDFs and photos freely.
-- **Put the pages in order:** each page is a numbered tile. **‹** and **›** move it one place, tapping its number moves it to any position, **↻** rotates it and **✕** removes it. **Reverse the order** flips the whole lot. Each tile says where it came from, like “p3, Lecture notes”.
-- **Finish:** give it a name, tick **Document look for photos** if you want crisp black-and-white paper, and tap **Make PDF and save**. Pages from PDFs are copied across exactly, so their text stays sharp and selectable. Photos go on A4 pages.
+## Step 3. Bring your cards over from the Claude version
 
-### Send and store files
-- **Send a file as it is** stores anything up to 25 MB without changing it. On a computer you can also drop files anywhere outside **Make a PDF**.
-- **Files** lists everything you’ve stored, the same on every device: **Open**, **Download** (on a phone, **Save or share**), **Add to PDF** and **Delete**.
-- **Pages wait for you:** if you close the app or lose signal, the pages for an unsent PDF stay on that device until you make the PDF or tap **Start again**.
+1. In the Claude version: **Settings › Export a backup**. On iPhone, choose **Save to Files**.
+2. In your new app: **Settings › Import cards or a backup › Choose a file**, pick the backup, then tap **Restore backup**.
+
+Your decks, cards, progress and settings all come across.
+
+## Step 4. Sync your phone and computer through GitHub
+
+### A. Make a private repository for your cards
+
+Click **+ › New repository**. Name it `flashcards-data`, choose **Private**, tick **Add a README file**, and click **Create repository**.
+
+### B. Make an access token
+
+This is a password that only the app uses, and it can only open `flashcards-data`.
+
+1. Click your profile picture (top right), then **Settings › Developer settings** (bottom of the left menu) **› Personal access tokens › Fine-grained tokens › Generate new token**.
+2. Token name: `Flashcards`. Expiration: **No expiration**.
+3. Repository access: **Only select repositories**, then pick `flashcards-data`.
+4. Under **Permissions › Repository permissions**, set **Contents** to **Read and write**.
+5. Click **Generate token** and copy it. It starts with `github_pat_`. GitHub only shows it once, so also keep it in your notes or password manager.
+
+### C. Connect each device
+
+In the app: **Settings › Sync with GitHub**. Type `yourname/flashcards-data`, paste the token, and tap **Connect**.
+
+Do this once on your phone and once on your computer.
+
+## How syncing works
+
+- The app saves to `cards.json` in `flashcards-data` when you open it, about 20 seconds after you stop studying, and when you leave it. While you study, it saves at least every 2 minutes. **Settings › Sync now** saves straight away.
+- The home screen shows when it last synced.
+- If both devices changed something, the changes are combined card by card. The newest answer wins for progress, and the newest edit wins for text.
+- With no internet you can still study. It syncs the next time you're online.
+
+## Writing cards
+
+- **Maths keys:** while adding or editing a card, tap **∑ Keys**. The tabs are **Basics** (fractions, powers, roots, brackets, x̄, x̂, everyday symbols, cases and multi-line working), **Greek**, **Calculus**, **Stats** and **Extra**. Extra holds everything else in sections you scroll through: matrices, more symbols, more brackets and accents, sets and logic, analysis and optimisation (sup, inf, max, argmax…), more probability, more statistics and finance. To give a group its own tab, tick it in **Settings › Maths keys**; the choice syncs to your other devices. Each key goes where your cursor is and wraps itself in `$…$` when needed, and matrices and other big structures go on their own line. **next ›** jumps to the next box, cell by cell through a matrix, and then out of the formula.
+- **Pictures:** tap **Picture** to take a photo or choose one. On a computer you can also paste a screenshot straight into a card. Pictures are shrunk to a sensible size and synced to an `images` folder in `flashcards-data`, so your other devices download them when they need them.
 
 ## Good to know
 
-- **Deleted files and history:** GitHub keeps old versions of deleted files in the repository’s history. To remove them for good and keep the repository small, tap **Settings › Erase deleted files from the history**. It keeps everything you can see in the list.
-- **Space:** GitHub suggests keeping a repository under 1 GB. A typical scanned page is 100 to 500 KB, so that’s thousands of pages. Erasing the history now and then frees the space taken by deleted files.
-- **Your phone’s storage:** stored files live on GitHub, not your phone. The phone only keeps pages for a PDF you haven’t made yet. Opening a file doesn’t keep a copy unless you choose to save it.
-- **Internet:** saving, sending and opening files need a connection. The app itself opens offline, and once you’ve made one PDF it can build them offline too.
-- **The PDF tools:** merging uses two free, open-source libraries included with the app: pdf-lib (MIT licence) and Mozilla’s pdf.js (Apache 2.0 licence). Their licence files come with it.
-- **Privacy:** the repository is private, so only you can see the files. Anyone with your token could read them too, so keep it to yourself.
+- **Adding, editing or deleting** a card on any device changes it everywhere at the next sync.
+- **Getting deleted cards back:** **Settings › Recently deleted** lists the cards you deleted in the last 30 days, grouped by when you deleted them. Tick the ones you want and tap **Bring back**. They return with their progress, and nothing else changes. For something deleted longer ago, tap **Look in older versions on GitHub** on that page, pick a time, and tick the cards you want from that version.
+- **Clearing your browser's data or deleting the home-screen icon** only removes that device's copy. Connect GitHub again and everything comes back.
+- **Lost or replaced the token?** Make a new one (step 4B), then **Settings › Sync with GitHub › Disconnect this device**, and connect with the new token. Your cards stay where they are.
+- **Keep the token private.** Anyone who has it can read and change your cards.
+- **Token stopped working after a long break?** GitHub removes tokens that go a whole year unused. Make a new one.
+- **Copy on your computer** (Chrome or Edge): **Settings › Copy on this computer › Choose a file**, for example in Documents or OneDrive. The app keeps that file up to date.
+- **Backups**: **Settings › Export a backup** any time. On iPhone, choose **Save to Files** to pick the folder. Backups hold your cards and progress; pictures stay in your GitHub repository.
+- **Updating the app later**: in your app's repository, click **Add file › Upload files**, drop in the new `index.html`, and click **Commit changes**. It replaces the old one, and your cards aren't touched. On iPhone, close and reopen the app to get the new version.
