@@ -55,6 +55,14 @@ input[type="text"], input[type="password"] { width: 100%; min-height: 48px; padd
 #app { max-width: 1080px; margin: 0 auto; padding: 18px 18px 60px; }
 header.top { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
 header.top h1 { flex: 1; margin: 0; font-size: 34px; font-weight: 700; letter-spacing: -.01em; }
+.bar { display: flex; align-items: center; min-height: 44px; margin: -6px 0 2px -4px; }
+.back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 10px 0 4px; border: 0; border-radius: 10px; background: transparent; color: var(--accent); font-size: 17px; font-weight: 600; }
+.page-title { margin: 0 0 6px; font-size: 34px; font-weight: 700; letter-spacing: -.01em; }
+.group { display: grid; gap: 10px; max-width: 560px; padding: 18px 0; border-bottom: 1px solid var(--line); }
+.group:last-child { border-bottom: 0; }
+.group h2 { margin: 0; color: var(--muted); font-size: 15px; font-weight: 650; }
+.group .value { margin: 0; font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
+.group .note { margin: 0; color: var(--muted); font-size: 15px; }
 .icon-btn { min-width: 44px; min-height: 44px; border: 0; border-radius: 12px; background: transparent; color: var(--muted); font-size: 15px; font-weight: 600; }
 .layout { display: grid; gap: 26px; }
 @media (min-width: 860px) { .layout { grid-template-columns: minmax(0, 1fr) 380px; align-items: start; } .layout .new { order: 2; position: sticky; top: 18px; } }
@@ -178,7 +186,7 @@ function parseRepo(v) {
 function toB64(bytes) { let bin = ''; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(bin); }
 
 /* ---------- files on GitHub ---------- */
-const state = { files: [], loading: false, busy: '', pages: [], sources: {}, name: '', docLook: false, confirm: null, showSetup: false, showSettings: false, online: null };
+const state = { files: [], loading: false, busy: '', pages: [], sources: {}, name: '', docLook: false, confirm: null, online: null };
 async function loadFiles() {
   if (!connected()) return;
   state.loading = true;
@@ -423,7 +431,7 @@ async function pageJpeg(p, doc) {
 // Photos go on A4 pages; pages from PDFs are copied across as they are, so their text stays sharp.
 async function makeAndSend() {
   if (!state.pages.length || state.busy) return;
-  if (!connected()) { state.showSetup = true; render(); return; }
+  if (!connected()) { render(); return; }
   try {
     state.busy = 'Making the PDF…'; render();
     const { PDFDocument, degrees } = await loadPdfLib();
@@ -464,7 +472,7 @@ async function makeAndSend() {
 async function sendFiles(files) {
   const list = Array.from(files || []);
   if (!list.length) return;
-  if (!connected()) { state.showSetup = true; render(); return; }
+  if (!connected()) { render(); return; }
   let sent = 0;
   for (const file of list) {
     try {
@@ -526,14 +534,12 @@ function clearNow() {
 function ask(title, message, confirmLabel, run, danger = true) { state.confirm = { title, message, confirmLabel, run, danger }; render(); }
 
 /* ---------- screens ---------- */
-function setupHtml() {
+function setupHtml(first) {
   return `<section class="setup">
-    <h2>Connect your GitHub</h2>
-    <p>Scans and files go to a private repository of yours, so your phone and computer can both reach them. The setup guide shows how to get these two things.</p>
+    ${first ? '<h2>Connect your GitHub</h2><p>Scans and files go to a private repository of yours. The setup guide shows what to type here.</p>' : ''}
     <label class="field"><span>Repository</span><input type="text" id="repo" placeholder="yourname/scan-files" autocapitalize="off" autocomplete="off" spellcheck="false" value="${esc(cfg ? cfg.owner + '/' + cfg.repo : '')}"></label>
     <label class="field"><span>Access token</span><input type="password" id="token" placeholder="github_pat_…" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
     <button class="btn primary big" data-act="connect">Connect</button>
-    ${connected() ? '<button class="btn quiet" data-act="close-setup">Cancel</button>' : ''}
   </section>`;
 }
 function tilesHtml() {
@@ -581,26 +587,42 @@ function filesHtml() {
   </section>`;
 }
 function settingsHtml() {
-  return `<section class="panel" aria-label="Settings">
-    <h2>Settings</h2>
-    <p>Repository: ${esc(cfg.owner + '/' + cfg.repo)}</p>
-    <p>GitHub keeps old versions of deleted files in the repository’s history. Erasing the history removes them for good and keeps the repository small.</p>
-    <button class="btn" data-act="erase">Erase deleted files from the history</button>
-    <button class="btn" data-act="reconnect">Change repository or token</button>
-    <button class="btn quiet" data-act="disconnect">Disconnect this device</button>
-  </section>`;
+  return `<section class="group"><h2>Repository</h2><p class="value">${esc(cfg.owner + '/' + cfg.repo)}</p><button class="btn" data-act="reconnect">Change repository or token</button></section>
+    <section class="group"><h2>Storage</h2><p class="note">Removes old copies of deleted files from GitHub for good.</p><button class="btn" data-act="erase">Erase deleted files from the history</button></section>
+    <section class="group"><button class="btn danger" data-act="disconnect">Disconnect this device</button></section>`;
 }
 function confirmHtml() {
   const c = state.confirm;
   return c ? `<div class="confirm" role="dialog" aria-modal="true" aria-label="${esc(c.title)}"><div class="box"><h3>${esc(c.title)}</h3><p>${esc(c.message)}</p>${c.input ? `<input type="number" id="moveto" inputmode="numeric" min="1" max="${c.input.max}" value="${c.input.value}" aria-label="New position">` : ''}
     <button class="btn ${c.danger ? 'danger' : 'primary'} big" data-act="confirm-yes">${esc(c.confirmLabel)}</button><button class="btn quiet" data-act="confirm-no">Cancel</button></div></div>` : '';
 }
+/* ---------- pages: the main screen, Settings, and changing the repository ---------- */
+const BACK = '<svg width="11" height="19" viewBox="0 0 11 19" aria-hidden="true"><path d="M9.5 2 2 9.5 9.5 17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+let navDepth = 0;
+const page = () => (location.hash === '#settings' || location.hash === '#connect' ? location.hash.slice(1) : 'home');
+function openPage(name) { navDepth++; location.hash = '#' + name; }
+function goBack() {
+  if (navDepth > 0) { navDepth--; history.back(); }
+  else location.replace(page() === 'connect' ? '#settings' : '#');
+}
+function goHome() {
+  if (navDepth > 0) { const n = navDepth; navDepth = 0; history.go(-n); }
+  else location.replace('#');
+}
+const subpage = (title, backTo, body) => `<header class="bar"><button class="back" data-act="back">${BACK}<span>${esc(backTo)}</span></button></header><h1 class="page-title">${esc(title)}</h1>${body}`;
 function render() {
-  const showSetup = !connected() || state.showSetup;
-  app.innerHTML = `<header class="top"><h1>Scan</h1>${connected() ? `<button class="icon-btn" data-act="settings" aria-expanded="${!!state.showSettings}">${state.showSettings ? 'Done' : 'Settings'}</button>` : ''}</header>
-    ${showSetup ? setupHtml() : `<div class="layout">${newHtml()}<div>${state.showSettings ? settingsHtml() : ''}${sendHtml()}${filesHtml()}</div></div>`}
+  const pg = connected() ? page() : 'home';
+  if (pg === 'settings') app.innerHTML = subpage('Settings', 'Scan', settingsHtml()) + confirmHtml();
+  else if (pg === 'connect') app.innerHTML = subpage('Change repository', 'Settings', setupHtml(false)) + confirmHtml();
+  else app.innerHTML = `<header class="top"><h1>Scan</h1>${connected() ? '<button class="icon-btn" data-act="settings">Settings</button>' : ''}</header>
+    ${connected() ? `<div class="layout">${newHtml()}<div>${sendHtml()}${filesHtml()}</div></div>` : setupHtml(true)}
     ${confirmHtml()}`;
 }
+window.addEventListener('hashchange', () => {
+  if (page() === 'home') navDepth = 0; else if (page() === 'settings' && navDepth > 1) navDepth = 1;
+  render();
+  window.scrollTo(0, 0);
+});
 
 /* ---------- dragging pages into order: hold and drag on a phone, drag with the mouse on a computer ---------- */
 const drag = { id: null, active: false, timer: 0, pointerId: null, startX: 0, startY: 0, lastX: 0, lastY: 0, offX: 0, offY: 0, ghost: null, raf: 0 };
@@ -692,12 +714,12 @@ app.addEventListener('click', async e => {
     try { await removeFile(f); toast('Deleted'); } catch (err) { toast(errText(err)); } loadFiles(); });
   else if (act === 'delete-all') ask(`Delete all ${state.files.length} files?`, 'They’re removed from every device.', 'Delete everything', async () => {
     let n = 0; for (const x of state.files.slice()) { try { await removeFile(x); n++; } catch (err) { toast(errText(err)); break; } } toast(`Deleted ${n} ${n === 1 ? 'file' : 'files'}`); loadFiles(); });
-  else if (act === 'settings') { state.showSettings = !state.showSettings; render(); }
+  else if (act === 'settings') openPage('settings');
+  else if (act === 'back') goBack();
   else if (act === 'erase') ask('Erase deleted files from the history?', 'GitHub will only keep the files you can see in the list now. Older versions and deleted files are gone for good.', 'Erase the history', async () => {
     try { toast('Erasing…'); await eraseHistory(); toast('History erased'); } catch (err) { toast(errText(err)); } });
-  else if (act === 'reconnect') { state.showSetup = true; state.showSettings = false; render(); }
-  else if (act === 'close-setup') { state.showSetup = false; render(); }
-  else if (act === 'disconnect') ask('Disconnect this device?', 'Your files stay on GitHub. Connect again any time with the repository and token.', 'Disconnect', () => { cfg = null; saveCfg(); state.files = []; state.showSettings = false; state.online = null; toast('Disconnected', 1000); });
+  else if (act === 'reconnect') openPage('connect');
+  else if (act === 'disconnect') ask('Disconnect this device?', 'Your files stay on GitHub. Connect again any time with the repository and token.', 'Disconnect', () => { cfg = null; saveCfg(); state.files = []; state.online = null; toast('Disconnected', 1000); goHome(); });
   else if (act === 'confirm-yes') { const c = state.confirm, mv = $('#moveto'), v = mv ? mv.value : null; state.confirm = null; render(); if (c && c.run) { await c.run(v); render(); } }
   else if (act === 'confirm-no') { state.confirm = null; render(); }
   else if (act === 'connect') {
@@ -710,7 +732,8 @@ app.addEventListener('click', async e => {
       const res = await gh('GET', repoPath());
       if (!res.ok) throw await ghErr(res);
       const info = await res.json();
-      saveCfg(); state.showSetup = false;
+      saveCfg();
+      if (page() !== 'home') goHome();
       state.online = null;
       if (info.private === false) toast('That repository is public. Make it private on GitHub.');
       loadFiles();
@@ -730,6 +753,7 @@ $('#anyfile').addEventListener('change', e => { const files = Array.from(e.targe
 $('#addpdf').addEventListener('change', e => { const files = Array.from(e.target.files || []); e.target.value = ''; addToPdf(files); });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && state.confirm) { state.confirm = null; render(); }
+  else if (e.key === 'Escape' && page() !== 'home' && !(e.target && e.target.matches && e.target.matches('input'))) goBack();
   if (e.key === 'Enter' && e.target && e.target.id === 'moveto') { e.preventDefault(); $('[data-act="confirm-yes"]').click(); }
 });
 // Coming back to the app checks for new files.
