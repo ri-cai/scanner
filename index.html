@@ -127,6 +127,11 @@ body.reordering, body.reordering * { cursor: grabbing; }
 .handle::after { content: ""; position: absolute; inset: 12px; border: 3px solid #fff; border-radius: 50%; background: rgba(59, 130, 246, .55); box-shadow: 0 1px 4px rgba(0, 0, 0, .5); }
 .loupe { position: absolute; width: 112px; height: 112px; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 4px 16px rgba(0, 0, 0, .5); pointer-events: none; }
 .crop-busy { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(14, 16, 20, .6); font-weight: 700; }
+/* iPhone home-screen apps on iOS 26 blur the page just below the status bar; start everything beneath that blur. */
+@media (display-mode: standalone) {
+  body { padding-top: calc(env(safe-area-inset-top, 0px) + 18px); }
+  .cropper { padding-top: calc(env(safe-area-inset-top, 0px) + 18px); }
+}
 #toast { position: fixed; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); transform: translate(-50%, 20px); padding: 12px 18px; border-radius: 12px; background: var(--ink); color: var(--bg); font-size: 15px; font-weight: 600; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; max-width: calc(100% - 32px); }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
 #toast.action { display: flex; align-items: center; gap: 14px; pointer-events: auto; }
