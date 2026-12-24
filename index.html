@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Scan</title>
+<meta name="description" content="Photos to PDF on your phone, ready on your computer.">
+<meta name="theme-color" content="#EEF0F3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121619" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Scan">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" crossorigin="anonymous" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700&display=swap">
+<style>
+:root {
+  color-scheme: light;
+  --bg: #EEF0F3;
+  --surface: #FFFFFF;
+  --ink: #16202B;
+  --muted: #5E6B78;
+  --line: #D6DCE3;
+  --accent: #1D6F5F;
+  --accent-ink: #FFFFFF;
+  --accent-soft: rgba(29, 111, 95, .12);
+  --danger: #B3261E;
+  --font: 'Bricolage Grotesque', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #121619;
+    --surface: #1B2126;
+    --ink: #E7ECEF;
+    --muted: #93A0AA;
+    --line: #2C343B;
+    --accent: #46B39B;
+    --accent-ink: #0B1714;
+    --accent-soft: rgba(70, 179, 155, .16);
+    --danger: #F2867D;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--ink); font: 400 17px/1.45 var(--font); -webkit-tap-highlight-color: transparent;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+button:disabled { cursor: default; opacity: .45; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+input[type="text"], input[type="password"] { width: 100%; min-height: 48px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); font: 400 17px var(--font); }
+#app { max-width: 1080px; margin: 0 auto; padding: 18px 18px 60px; }
+header.top { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
+header.top h1 { flex: 1; margin: 0; font-size: 34px; font-weight: 700; letter-spacing: -.01em; }
+.icon-btn { min-width: 44px; min-height: 44px; border: 0; border-radius: 12px; background: transparent; color: var(--muted); font-size: 15px; font-weight: 600; }
+.status { margin: 0 0 18px; color: var(--muted); font-size: 15px; }
+.status.err { color: var(--danger); }
+.layout { display: grid; gap: 28px; }
+@media (min-width: 860px) { .layout { grid-template-columns: minmax(0, 1fr) 380px; align-items: start; } .layout .new { order: 2; position: sticky; top: 18px; } }
+h2 { margin: 0 0 10px; font-size: 20px; font-weight: 650; }
+.new { display: grid; gap: 14px; }
+.shoot { display: grid; grid-template-columns: 1.4fr 1fr; gap: 10px; }
+.btn { min-height: 50px; padding: 0 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); font-size: 17px; font-weight: 600; }
+.btn.primary { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
+.btn.big { min-height: 64px; font-size: 19px; }
+.btn.danger { color: var(--danger); }
+.btn.quiet { border-color: transparent; background: transparent; color: var(--muted); }
+.pages { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 12px 10px; padding: 4px 0 6px; }
+.page { min-width: 0; }
+.sheet { position: relative; height: 140px; border-radius: 6px; background: var(--surface); box-shadow: 0 0 0 1px var(--line); display: grid; place-items: center; overflow: hidden; }
+.sheet img { max-width: 100%; max-height: 100%; transition: transform .15s; }
+.sheet .num { position: absolute; left: 4px; top: 4px; min-width: 30px; height: 30px; padding: 0 8px; border: 0; border-radius: 15px; background: var(--ink); color: var(--bg); font-size: 14px; font-weight: 700; display: grid; place-items: center; }
+.cap { margin-top: 4px; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.page-tools { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; margin-top: 4px; }
+.page-tools button { min-height: 34px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--muted); font-size: 15px; font-weight: 600; }
+.empty-pages { padding: 22px 16px; border: 2px dashed var(--line); border-radius: 12px; color: var(--muted); text-align: center; }
+.field { display: grid; gap: 6px; }
+.field > span { color: var(--muted); font-size: 14px; font-weight: 600; }
+.check { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.check input { width: 22px; height: 22px; accent-color: var(--accent); }
+.or { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 14px; }
+.or::before, .or::after { content: ''; flex: 1; border-top: 1px solid var(--line); }
+.progress { color: var(--accent); font-weight: 600; }
+.files-head { display: flex; align-items: baseline; gap: 10px; }
+.files-head h2 { flex: 1; }
+.file { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 4px 12px; padding: 14px 2px; border-bottom: 1px solid var(--line); }
+.badge { grid-row: span 2; align-self: start; height: 46px; border-radius: 8px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; font-size: 12px; font-weight: 700; letter-spacing: .02em; }
+.fname { font-weight: 600; overflow-wrap: anywhere; }
+.fmeta { color: var(--muted); font-size: 14px; }
+.factions { grid-column: 2; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.factions .btn { min-height: 40px; padding: 0 14px; font-size: 15px; }
+.none { color: var(--muted); padding: 18px 0; }
+.setup { max-width: 520px; display: grid; gap: 14px; }
+.setup p { margin: 0; color: var(--muted); }
+.panel { display: grid; gap: 12px; padding: 18px; border-radius: 14px; background: var(--surface); box-shadow: 0 0 0 1px var(--line); }
+.panel p { margin: 0; color: var(--muted); font-size: 15px; }
+#toast { position: fixed; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); transform: translate(-50%, 20px); padding: 12px 18px; border-radius: 12px; background: var(--ink); color: var(--bg); font-size: 15px; font-weight: 600; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; max-width: calc(100% - 32px); }
+#toast.show { opacity: 1; transform: translate(-50%, 0); }
+.confirm { position: fixed; inset: 0; display: grid; place-items: end center; background: rgba(0, 0, 0, .35); padding: 16px; }
+.confirm .box { width: 100%; max-width: 460px; display: grid; gap: 12px; padding: 20px; border-radius: 16px; background: var(--surface); margin-bottom: env(safe-area-inset-bottom, 0px); }
+.confirm h3 { margin: 0; font-size: 19px; }
+.confirm p { margin: 0; color: var(--muted); }
+.confirm input { width: 100%; min-height: 48px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); font: 600 20px var(--font); }
+.sub { margin: -6px 0 0; color: var(--muted); font-size: 15px; }
+.adds { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.sendbox { display: grid; gap: 10px; margin-bottom: 28px; }
+.drop-hint { margin: 0; color: var(--muted); font-size: 14px; text-align: center; }
+body.dragging .new { outline: 3px dashed var(--accent); outline-offset: 8px; border-radius: 6px; }
+@media (min-width: 700px) { .confirm { place-items: center; } }
+@media (prefers-reduced-motion: reduce) { #toast, .sheet img { transition: none; } }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<div id="toast" role="status" aria-live="polite"></div>
+<input type="file" id="shoot" accept="image/*" capture="environment" hidden>
+<input type="file" id="choose" accept="image/*" multiple hidden>
+<input type="file" id="anyfile" multiple hidden>
+<input type="file" id="addpdf" accept="application/pdf,.pdf" multiple hidden>
+<script>
+(() => {
+'use strict';
+const $ = (s, r = document) => r.querySelector(s);
+const app = $('#app');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const isTouch = () => matchMedia('(pointer: coarse)').matches;
+let toastTimer = 0;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2800); }
+const MAX_FILE = 25 * 1024 * 1024;
+const FOLDER = 'files';
+
+/* ---------- GitHub connection ---------- */
+const GH_KEY = 'scan-github-v1';
+let cfg = null;
+try { cfg = JSON.parse(localStorage.getItem(GH_KEY) || 'null'); } catch (e) { cfg = null; }
+const connected = () => !!(cfg && cfg.token && cfg.owner && cfg.repo);
+const saveCfg = () => { try { if (cfg) localStorage.setItem(GH_KEY, JSON.stringify(cfg)); else localStorage.removeItem(GH_KEY); } catch (e) { /* blocked */ } };
+const repoPath = () => '/repos/' + encodeURIComponent(cfg.owner) + '/' + encodeURIComponent(cfg.repo);
+const filePath = name => repoPath() + '/contents/' + FOLDER + '/' + encodeURIComponent(name);
+function gh(method, path, body, accept) {
+  const headers = { Authorization: 'Bearer ' + cfg.token, Accept: accept || 'application/vnd.github+json' };
+  if (body) headers['Content-Type'] = 'application/json';
+  return fetch('https://api.github.com' + path, { method, headers, cache: 'no-store', body: body ? JSON.stringify(body) : undefined });
+}
+async function ghErr(res) { let m = ''; try { m = (await res.json()).message || ''; } catch (e) { /* none */ } const e = new Error(m); e.status = res.status; return e; }
+function errText(e) {
+  if (e && e.message === 'lib') return 'The PDF tools didn’t load. Check your connection and try again.';
+  const s = e && e.status;
+  if (s === 401) return 'GitHub didn’t accept the token. Make a new one and connect again.';
+  if (s === 403) return /rate limit/i.test(e.message || '') ? 'GitHub is pausing requests for a moment. Try again shortly.' : 'The token can’t change that repository. Give it Contents: Read and write.';
+  if (s === 404) return 'Couldn’t find that repository, or the token can’t open it.';
+  if (s === 413 || s === 422) return 'GitHub couldn’t take that file. Files can be up to 25 MB.';
+  if (!s) return 'Can’t reach GitHub. Check your internet connection.';
+  return 'GitHub said no (' + s + '). Try again.';
+}
+function parseRepo(v) {
+  const t = String(v || '').trim().replace(/^https?:\/\/(www\.)?github\.com\//i, '').replace(/\.git$/i, '').replace(/\/+$/, '');
+  const m = t.match(/^([A-Za-z0-9][A-Za-z0-9-]{0,38})\/([A-Za-z0-9._-]{1,100})$/);
+  return m ? { owner: m[1], repo: m[2] } : null;
+}
+function toB64(bytes) { let bin = ''; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(bin); }
+
+/* ---------- files on GitHub ---------- */
+const state = { files: [], loading: false, error: '', busy: '', pages: [], sources: {}, name: '', docLook: false, confirm: null, showSetup: false, showSettings: false };
+async function loadFiles() {
+  if (!connected()) return;
+  state.loading = true; state.error = ''; paintStatus();
+  try {
+    const res = await gh('GET', repoPath() + '/contents/' + FOLDER);
+    if (res.status === 404) state.files = [];
+    else if (!res.ok) throw await ghErr(res);
+    else state.files = (await res.json()).filter(f => f.type === 'file').sort((a, b) => b.name.localeCompare(a.name));
+  } catch (e) { state.error = errText(e); }
+  state.loading = false;
+  render();
+}
+async function upload(name, bytes) {
+  if (bytes.length > MAX_FILE) throw Object.assign(new Error('too big'), { status: 413 });
+  const res = await gh('PUT', filePath(name), { message: 'Add ' + name, content: toB64(bytes) });
+  if (!res.ok) throw await ghErr(res);
+}
+async function download(f) {
+  const res = await gh('GET', filePath(f.name), null, 'application/vnd.github.raw+json');
+  if (!res.ok) throw await ghErr(res);
+  return new File([await res.blob()], displayName(f.name), { type: mimeOf(f.name) });
+}
+async function removeFile(f) {
+  const res = await gh('DELETE', filePath(f.name), { message: 'Delete ' + f.name, sha: f.sha });
+  if (!res.ok && res.status !== 404) throw await ghErr(res);
+}
+// GitHub keeps old versions of everything; this starts the history again with just what's there now.
+async function eraseHistory() {
+  const info = await gh('GET', repoPath()); if (!info.ok) throw await ghErr(info);
+  const branch = (await info.json()).default_branch || 'main';
+  const ref = await gh('GET', repoPath() + '/git/ref/heads/' + encodeURIComponent(branch)); if (!ref.ok) throw await ghErr(ref);
+  const head = (await ref.json()).object.sha;
+  const cm = await gh('GET', repoPath() + '/git/commits/' + head); if (!cm.ok) throw await ghErr(cm);
+  const tree = (await cm.json()).tree.sha;
+  const fresh = await gh('POST', repoPath() + '/git/commits', { message: 'Start history again', tree, parents: [] }); if (!fresh.ok) throw await ghErr(fresh);
+  const sha = (await fresh.json()).sha;
+  const upd = await gh('PATCH', repoPath() + '/git/refs/heads/' + encodeURIComponent(branch), { sha, force: true }); if (!upd.ok) throw await ghErr(upd);
+}
+
+/* ---------- names, sizes and dates ---------- */
+const pad = n => String(n).padStart(2, '0');
+function stamp(d = new Date()) { return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`; }
+const cleanName = s => String(s || '').replace(/[\\/:*?"<>|#%{}^~`\[\]]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
+const displayName = n => n.replace(/^\d{4}-\d{2}-\d{2} \d{6} /, '');
+function whenOf(n) {
+  const m = n.match(/^(\d{4})-(\d{2})-(\d{2}) (\d{2})(\d{2})/);
+  if (!m) return '';
+  const d = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]), today = new Date(), y = new Date(Date.now() - 864e5);
+  const t = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  if (d.toDateString() === today.toDateString()) return 'today at ' + t;
+  if (d.toDateString() === y.toDateString()) return 'yesterday at ' + t;
+  return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: d.getFullYear() === today.getFullYear() ? undefined : 'numeric' }) + ' at ' + t;
+}
+const sizeOf = b => b < 1024 ? b + ' bytes' : b < 1048576 ? Math.round(b / 1024) + ' KB' : (b / 1048576).toFixed(1) + ' MB';
+const extOf = n => (n.match(/\.([A-Za-z0-9]{1,5})$/) || [])[1] || '';
+function mimeOf(n) { const e = extOf(n).toLowerCase(); return { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', heic: 'image/heic', txt: 'text/plain', csv: 'text/csv', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }[e] || 'application/octet-stream'; }
+const defaultTitle = () => 'Scan ' + new Date().toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(',', '');
+
+/* ---------- pages waiting to become a PDF (kept on this device until you make it) ---------- */
+function db() { return new Promise((res, rej) => { const r = indexedDB.open('scan-draft', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+async function dbDo(mode, fn) { const d = await db(); return new Promise((res, rej) => { const tx = d.transaction('kv', mode), q = fn(tx.objectStore('kv')); tx.oncomplete = () => res(q && q.result); tx.onerror = () => rej(tx.error); }); }
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+let draftTimer = 0;
+function saveDraft() {
+  clearTimeout(draftTimer);
+  draftTimer = setTimeout(() => {
+    const used = new Set(state.pages.filter(p => p.kind === 'pdf').map(p => p.src)), sources = {};
+    for (const id of used) if (state.sources[id]) sources[id] = state.sources[id];
+    state.sources = sources;
+    const pages = state.pages.map(p => { const o = Object.assign({}, p); delete o.url; return o; });
+    dbDo('readwrite', st => st.put({ name: state.name, docLook: state.docLook, sources, pages }, 'draft')).catch(() => { /* kept in memory only */ });
+  }, 200);
+}
+async function loadDraft() {
+  try {
+    const d = await dbDo('readonly', st => st.get('draft'));
+    if (d && Array.isArray(d.pages)) {
+      state.name = d.name || ''; state.docLook = !!d.docLook; state.sources = d.sources || {};
+      state.pages = d.pages
+        .map(p => Object.assign({ kind: 'photo', label: 'Photo' }, p))
+        .filter(p => (p.kind === 'pdf' ? state.sources[p.src] && p.thumb : p.blob))
+        .map(p => Object.assign(p, { url: URL.createObjectURL(p.kind === 'pdf' ? p.thumb : p.blob) }));
+    }
+  } catch (e) { /* nothing saved */ }
+}
+function clearPages() { state.pages.forEach(p => URL.revokeObjectURL(p.url)); state.pages = []; state.sources = {}; state.name = ''; saveDraft(); }
+
+/* ---------- the PDF tools, loaded only when needed (they come with the app, so they work offline) ---------- */
+let pdfLibP = null, pdfjsP = null;
+function loadPdfLib() {
+  return pdfLibP || (pdfLibP = new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = 'pdf-lib.min.js';
+    s.onload = () => (window.PDFLib ? res(window.PDFLib) : rej(new Error('lib')));
+    s.onerror = () => { pdfLibP = null; rej(new Error('lib')); };
+    document.head.appendChild(s);
+  }));
+}
+function loadPdfjs() {
+  return pdfjsP || (pdfjsP = import(new URL('pdf.min.mjs', location.href).href).then(m => {
+    m.GlobalWorkerOptions.workerSrc = new URL('pdf.worker.min.mjs', location.href).href;
+    return m;
+  }).catch(() => { pdfjsP = null; throw new Error('lib'); }));
+}
+
+/* ---------- adding pages ---------- */
+function loadImg(blob) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(blob), img = new Image();
+    img.onload = () => res({ img, url });
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('image')); };
+    img.src = url;
+  });
+}
+const toBlob = (cv, type, q) => new Promise((res, rej) => cv.toBlob(b => (b ? res(b) : rej(new Error('encode'))), type, q));
+const isPdf = f => /pdf$/i.test(f.type || '') || /\.pdf$/i.test(f.name || '');
+const isImage = f => /^image\//.test(f.type || '') || /\.(jpe?g|png|gif|webp|bmp|avif|heic|heif|tiff?)$/i.test(f.name || '');
+const canAddToPdf = name => /\.(pdf|jpe?g|png|gif|webp|bmp|avif)$/i.test(name);
+// Photos are kept at up to 2200 px on the longest side: sharp for documents, small enough to send.
+async function addPhoto(file) {
+  const { img, url } = await loadImg(file);
+  try {
+    const sc = Math.min(1, 2200 / Math.max(img.naturalWidth, img.naturalHeight));
+    const w = Math.max(1, Math.round(img.naturalWidth * sc)), h = Math.max(1, Math.round(img.naturalHeight * sc));
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(img, 0, 0, w, h);
+    const blob = await toBlob(cv, 'image/jpeg', 0.9);
+    state.pages.push({ id: newId(), kind: 'photo', label: 'Photo', blob, w, h, rot: 0, url: URL.createObjectURL(blob) });
+  } finally { URL.revokeObjectURL(url); }
+}
+// Every page of a PDF becomes its own tile, with a small picture of the page.
+async function addPdf(file, name) {
+  const pdfjs = await loadPdfjs();
+  const data = new Uint8Array(await file.arrayBuffer());
+  let doc;
+  try { doc = await pdfjs.getDocument({ data: data.slice(), isEvalSupported: false }).promise; }
+  catch (e) { throw Object.assign(new Error('pdf'), { kind: e && e.name === 'PasswordException' ? 'password' : 'pdf' }); }
+  const src = newId(), short = name.replace(/\.pdf$/i, '');
+  state.sources[src] = { name, blob: new Blob([data], { type: 'application/pdf' }) };
+  try {
+    for (let i = 1; i <= doc.numPages; i++) {
+      const page = await doc.getPage(i), vp = page.getViewport({ scale: 1 }), v2 = page.getViewport({ scale: 240 / Math.max(vp.width, vp.height) });
+      const cv = document.createElement('canvas'); cv.width = Math.ceil(v2.width); cv.height = Math.ceil(v2.height);
+      const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
+      await page.render({ canvasContext: g, viewport: v2 }).promise;
+      const thumb = await toBlob(cv, 'image/jpeg', 0.75);
+      state.pages.push({ id: newId(), kind: 'pdf', src, index: i - 1, rot: 0, w: vp.width, h: vp.height, thumb, url: URL.createObjectURL(thumb), label: `p${i}, ${short}` });
+      if (doc.numPages > 4 && i % 4 === 0) { state.busy = `Reading ${name}: page ${i} of ${doc.numPages}…`; render(); }
+    }
+  } finally { doc.destroy(); }
+}
+async function addToPdf(files) {
+  const list = Array.from(files || []);
+  if (!list.length) return;
+  let added = 0;
+  const problems = [];
+  for (const f of list) {
+    const name = f.name || 'file';
+    try {
+      if (f.size > MAX_FILE) { problems.push(`${name} is over 25 MB`); continue; }
+      if (isPdf(f)) { state.busy = `Reading ${name}…`; render(); await addPdf(f, name); added++; }
+      else if (isImage(f)) { state.busy = list.length > 1 ? `Adding ${name}…` : 'Adding the photo…'; render(); await addPhoto(f); added++; }
+      else problems.push(`${name} isn’t a photo or a PDF, so it can’t become a page. Send it as it is instead`);
+    } catch (e) {
+      if (e && e.kind === 'password') problems.push(`${name} is password-protected, so its pages can’t be used`);
+      else if (e && e.message === 'lib') problems.push('the PDF tools didn’t load. Check your connection and try again');
+      else if (/\.(heic|heif)$/i.test(name)) problems.push(`this browser can’t read HEIC photos like ${name}. On an iPhone, add it with Choose photos and it’s converted for you`);
+      else problems.push(`${name} couldn’t be read`);
+    }
+  }
+  state.busy = '';
+  if (added && !state.name) state.name = defaultTitle();
+  saveDraft();
+  render();
+  if (problems.length) toast(problems[0][0].toUpperCase() + problems[0].slice(1) + (problems.length > 1 ? ` (and ${problems.length - 1} more)` : '') + '.');
+}
+async function addFromFiles(f) {
+  try {
+    state.busy = 'Getting ' + displayName(f.name) + '…'; render();
+    const file = await download(f);
+    const before = state.pages.length;
+    await addToPdf([file]);
+    if (state.pages.length > before) toast(`Added ${state.pages.length - before} ${state.pages.length - before === 1 ? 'page' : 'pages'} to your PDF`);
+  } catch (e) { state.busy = ''; render(); toast(errText(e)); }
+}
+function askMove(i) {
+  const n = state.pages.length;
+  state.confirm = {
+    title: `Move page ${i + 1}`, message: `Type its new position, from 1 to ${n}.`, confirmLabel: 'Move', danger: false, input: { max: n, value: i + 1 },
+    run: v => {
+      const to = Math.round(Number(v)) - 1;
+      if (!Number.isFinite(to)) return;
+      const t = Math.min(n - 1, Math.max(0, to));
+      if (t === i) return;
+      const [pg] = state.pages.splice(i, 1);
+      state.pages.splice(t, 0, pg);
+      saveDraft();
+    },
+  };
+  render();
+  setTimeout(() => { const el = $('#moveto'); if (el) { el.focus(); el.select(); } }, 30);
+}
+
+/* ---------- making the PDF ---------- */
+// "Document look": grey, with the paper pushed to white and the ink darkened.
+function documentLook(g, w, h) {
+  const d = g.getImageData(0, 0, w, h), px = d.data, hist = new Uint32Array(256), n = w * h;
+  for (let i = 0; i < px.length; i += 4) { const y = (px[i] * 299 + px[i + 1] * 587 + px[i + 2] * 114) / 1000 | 0; px[i] = y; hist[y]++; }
+  let acc = 0, lo = 0, hi = 255;
+  for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc >= n * 0.02) { lo = v; break; } }
+  acc = 0;
+  for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc >= n * 0.5) { hi = v; break; } }
+  if (hi - lo < 24) hi = Math.min(255, lo + 24);
+  const lut = new Uint8ClampedArray(256);
+  for (let v = 0; v < 256; v++) { const t = (v - lo) / (hi - lo); lut[v] = t <= 0 ? 0 : t >= 1 ? 255 : Math.round(255 * Math.pow(t, 1.5)); }
+  for (let i = 0; i < px.length; i += 4) { const y = lut[px[i]]; px[i] = px[i + 1] = px[i + 2] = y; }
+  g.putImageData(d, 0, 0);
+}
+async function pageJpeg(p, doc) {
+  const { img, url } = await loadImg(p.blob);
+  try {
+    const rot = ((p.rot % 360) + 360) % 360, swap = rot === 90 || rot === 270, w = swap ? p.h : p.w, h = swap ? p.w : p.h;
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h);
+    g.translate(w / 2, h / 2); g.rotate(rot * Math.PI / 180); g.drawImage(img, -p.w / 2, -p.h / 2, p.w, p.h);
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    if (doc) documentLook(g, w, h);
+    const blob = await toBlob(cv, 'image/jpeg', doc ? 0.8 : 0.85);
+    return { bytes: new Uint8Array(await blob.arrayBuffer()), w, h };
+  } finally { URL.revokeObjectURL(url); }
+}
+// Photos go on A4 pages; pages from PDFs are copied across as they are, so their text stays sharp.
+async function makeAndSend() {
+  if (!state.pages.length || state.busy) return;
+  if (!connected()) { state.showSetup = true; render(); return; }
+  try {
+    state.busy = 'Making the PDF…'; render();
+    const { PDFDocument, degrees } = await loadPdfLib();
+    const out = await PDFDocument.create(), loaded = {}, total = state.pages.length;
+    let n = 0;
+    for (const pg of state.pages) {
+      n++;
+      if (total > 6 && n % 5 === 0) { state.busy = `Making the PDF: page ${n} of ${total}…`; render(); }
+      if (pg.kind === 'pdf') {
+        if (!loaded[pg.src]) {
+          try { loaded[pg.src] = await PDFDocument.load(new Uint8Array(await state.sources[pg.src].blob.arrayBuffer())); }
+          catch (e) { throw Object.assign(new Error('merge'), { merge: state.sources[pg.src].name }); }
+        }
+        const [cp] = await out.copyPages(loaded[pg.src], [pg.index]);
+        if (pg.rot) cp.setRotation(degrees(((cp.getRotation().angle || 0) + pg.rot) % 360));
+        out.addPage(cp);
+      } else {
+        const j = await pageJpeg(pg, state.docLook), img = await out.embedJpg(j.bytes);
+        const [PW, PH] = j.w > j.h ? [841.89, 595.28] : [595.28, 841.89], sc = Math.min(PW / j.w, PH / j.h);
+        out.addPage([PW, PH]).drawImage(img, { x: (PW - j.w * sc) / 2, y: (PH - j.h * sc) / 2, width: j.w * sc, height: j.h * sc });
+      }
+    }
+    const title = cleanName(state.name) || cleanName(defaultTitle());
+    out.setTitle(title); out.setCreator('Scan'); out.setProducer('Scan');
+    const pdf = await out.save();
+    state.busy = `Saving ${sizeOf(pdf.length)} to Files…`; render();
+    await upload(`${stamp()} ${title}.pdf`, pdf);
+    clearPages();
+    state.busy = '';
+    toast('Saved to Files. It’s on your other devices too.');
+    loadFiles();
+  } catch (e) {
+    state.busy = ''; render();
+    if (e && e.merge) toast(`${e.merge} can’t be merged; it may be password-protected. Your pages are kept.`);
+    else toast(errText(e) + ' Your pages are kept.');
+  }
+}
+async function sendFiles(files) {
+  const list = Array.from(files || []);
+  if (!list.length) return;
+  if (!connected()) { state.showSetup = true; render(); return; }
+  let sent = 0;
+  for (const file of list) {
+    try {
+      if (file.size > MAX_FILE) { toast(`${file.name} is over 25 MB, so it wasn’t sent.`); continue; }
+      state.busy = `Sending ${file.name}…`; render();
+      await upload(`${stamp()} ${cleanName(file.name) || 'file'}`, new Uint8Array(await file.arrayBuffer()));
+      sent++;
+    } catch (e) { toast(errText(e)); }
+  }
+  state.busy = ''; render();
+  if (sent) { toast(sent === 1 ? 'Sent to Files.' : `Sent ${sent} files to Files.`); loadFiles(); }
+}
+
+/* ---------- opening, saving and deleting ---------- */
+async function openFile(f) {
+  // A computer opens it in a new tab; a phone gets the share sheet (preview, Save to Files, send).
+  const win = !isTouch() ? window.open('', '_blank') : null;
+  try {
+    toast('Getting ' + displayName(f.name) + '…');
+    const file = await download(f);
+    if (isTouch() && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file] }).catch(() => {}); return; }
+    const url = URL.createObjectURL(file);
+    if (win) win.location.href = url; else window.open(url, '_blank');
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch (e) { if (win) win.close(); toast(errText(e)); }
+}
+async function saveFile(f) {
+  try {
+    toast('Getting ' + displayName(f.name) + '…');
+    const file = await download(f);
+    if (isTouch() && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file] }).catch(() => {}); return; }
+    const a = document.createElement('a'), url = URL.createObjectURL(file);
+    a.href = url; a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    toast('Downloaded ' + file.name);
+  } catch (e) { toast(errText(e)); }
+}
+function ask(title, message, confirmLabel, run, danger = true) { state.confirm = { title, message, confirmLabel, run, danger }; render(); }
+
+/* ---------- screens ---------- */
+function setupHtml() {
+  return `<section class="setup">
+    <h2>Connect your GitHub</h2>
+    <p>Scans and files go to a private repository of yours, so your phone and computer can both reach them. The setup guide shows how to get these two things.</p>
+    <label class="field"><span>Repository</span><input type="text" id="repo" placeholder="yourname/scan-files" autocapitalize="off" autocomplete="off" spellcheck="false" value="${esc(cfg ? cfg.owner + '/' + cfg.repo : '')}"></label>
+    <label class="field"><span>Access token</span><input type="password" id="token" placeholder="github_pat_…" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
+    <button class="btn primary big" data-act="connect">Connect</button>
+    ${connected() ? '<button class="btn quiet" data-act="close-setup">Cancel</button>' : ''}
+  </section>`;
+}
+function newHtml() {
+  const n = state.pages.length;
+  const tiles = n ? `<div class="pages" aria-label="Pages">${state.pages.map((p, i) => {
+    const sideways = p.rot % 180 !== 0;
+    return `<div class="page">
+      <div class="sheet"><img src="${p.url}" alt="Page ${i + 1}" style="transform: rotate(${p.rot}deg)${sideways ? '; max-width: 140px; max-height: 104px' : ''}"><button class="num" data-act="moveto" data-i="${i}" aria-label="Page ${i + 1}. Choose where to move it">${i + 1}</button></div>
+      <div class="cap">${esc(p.label || (p.kind === 'pdf' ? 'PDF page' : 'Photo'))}</div>
+      <div class="page-tools"><button data-act="left" data-i="${i}" aria-label="Move page ${i + 1} earlier"${i ? '' : ' disabled'}>‹</button><button data-act="right" data-i="${i}" aria-label="Move page ${i + 1} later"${i < n - 1 ? '' : ' disabled'}>›</button><button data-act="rotate" data-i="${i}" aria-label="Rotate page ${i + 1}">↻</button><button data-act="remove" data-i="${i}" aria-label="Remove page ${i + 1}">✕</button></div>
+    </div>`;
+  }).join('')}</div>` : `<div class="empty-pages">${isTouch() ? 'Take a photo of each page, or add PDFs to merge.' : 'Add photos or PDFs, or drop them here.'} You can put the pages in any order.</div>`;
+  const adds = isTouch()
+    ? `<div class="shoot"><button class="btn primary big" data-act="shoot">${n ? 'Take another' : 'Take photo'}</button><button class="btn big" data-act="choose">${n ? 'More photos' : 'Choose photos'}</button></div><button class="btn" data-act="addpdf">Add a PDF to merge</button>`
+    : `<div class="adds"><button class="btn primary big" data-act="choose">${n ? 'Add more photos' : 'Add photos'}</button><button class="btn big" data-act="addpdf">Add a PDF</button></div>`;
+  const hasPhotos = state.pages.some(p => p.kind !== 'pdf');
+  return `<section class="new" aria-label="Make a PDF">
+    <h2>Make a PDF</h2>
+    <p class="sub">Photos and PDFs, merged in the order you choose. Tap a page’s number to move it anywhere.</p>
+    ${adds}
+    ${tiles}
+    ${n ? `<label class="field"><span>Name</span><input type="text" id="name" value="${esc(state.name)}" maxlength="80" autocomplete="off"></label>
+    ${hasPhotos ? `<label class="check"><input type="checkbox" id="doclook"${state.docLook ? ' checked' : ''}> Document look for photos (crisp black and white)</label>` : ''}
+    <button class="btn primary big" data-act="send"${state.busy ? ' disabled' : ''}>Make PDF and save${n > 1 ? ` (${n} pages)` : ''}</button>
+    <div class="adds">${n > 1 ? '<button class="btn quiet" data-act="reverse">Reverse the order</button>' : '<span></span>'}<button class="btn quiet" data-act="clear-pages">Start again</button></div>` : ''}
+    ${state.busy ? `<p class="progress" role="status">${esc(state.busy)}</p>` : ''}
+  </section>`;
+}
+function sendHtml() {
+  return `<section class="sendbox" aria-label="Send files">
+    <h2>Send files</h2>
+    <button class="btn" data-act="anyfile">Send a file as it is</button>
+    ${isTouch() ? '' : '<p class="drop-hint">Or drop files anywhere outside “Make a PDF”.</p>'}
+  </section>`;
+}
+
+function filesHtml() {
+  const rows = state.files.map((f, i) => `<div class="file">
+      <span class="badge" aria-hidden="true">${esc((extOf(f.name) || 'FILE').toUpperCase().slice(0, 4))}</span>
+      <span class="fname">${esc(displayName(f.name))}</span>
+      <span class="fmeta">${esc(sizeOf(f.size))}${whenOf(f.name) ? ', sent ' + esc(whenOf(f.name)) : ''}</span>
+      <div class="factions"><button class="btn" data-act="open" data-i="${i}">Open</button><button class="btn" data-act="save" data-i="${i}">${isTouch() ? 'Save or share' : 'Download'}</button>${canAddToPdf(f.name) ? `<button class="btn" data-act="addfile" data-i="${i}">Add to PDF</button>` : ''}<button class="btn danger" data-act="delete" data-i="${i}">Delete</button></div>
+    </div>`).join('');
+  return `<section aria-label="Files">
+    <div class="files-head"><h2>Files</h2><button class="icon-btn" data-act="refresh">Refresh</button></div>
+    <p class="sub">Stored in your GitHub, the same on every device.</p>
+    ${state.loading && !state.files.length ? '<p class="none">Loading…</p>' : rows || '<p class="none">Nothing here yet. PDFs you make and files you send appear here on every device.</p>'}
+    ${state.files.length > 1 ? '<button class="btn quiet" data-act="delete-all">Delete everything</button>' : ''}
+  </section>`;
+}
+function settingsHtml() {
+  return `<section class="panel" aria-label="Settings">
+    <h2>Settings</h2>
+    <p>Connected to ${esc(cfg.owner + '/' + cfg.repo)}.</p>
+    <p>GitHub keeps old versions of deleted files in the repository’s history. Erasing the history removes them for good and keeps the repository small.</p>
+    <button class="btn" data-act="erase">Erase deleted files from the history</button>
+    <button class="btn" data-act="reconnect">Change repository or token</button>
+    <button class="btn quiet" data-act="disconnect">Disconnect this device</button>
+  </section>`;
+}
+function statusText() {
+  if (!connected()) return 'Not connected yet.';
+  if (state.error) return state.error;
+  if (state.loading) return 'Checking for new files…';
+  return `Connected to ${cfg.owner}/${cfg.repo}.`;
+}
+function paintStatus() { const el = $('#status'); if (el) { el.textContent = statusText(); el.classList.toggle('err', !!state.error); } }
+function confirmHtml() {
+  const c = state.confirm;
+  return c ? `<div class="confirm" role="dialog" aria-modal="true" aria-label="${esc(c.title)}"><div class="box"><h3>${esc(c.title)}</h3><p>${esc(c.message)}</p>${c.input ? `<input type="number" id="moveto" inputmode="numeric" min="1" max="${c.input.max}" value="${c.input.value}" aria-label="New position">` : ''}
+    <button class="btn ${c.danger ? 'danger' : 'primary'} big" data-act="confirm-yes">${esc(c.confirmLabel)}</button><button class="btn quiet" data-act="confirm-no">Cancel</button></div></div>` : '';
+}
+function render() {
+  const showSetup = !connected() || state.showSetup;
+  app.innerHTML = `<header class="top"><h1>Scan</h1>${connected() ? `<button class="icon-btn" data-act="settings" aria-expanded="${!!state.showSettings}">${state.showSettings ? 'Done' : 'Settings'}</button>` : ''}</header>
+    <p class="status${state.error ? ' err' : ''}" id="status">${esc(statusText())}</p>
+    ${showSetup ? setupHtml() : `<div class="layout">${newHtml()}<div>${state.showSettings ? settingsHtml() : ''}${sendHtml()}${filesHtml()}</div></div>`}
+    ${confirmHtml()}`;
+}
+
+/* ---------- events ---------- */
+app.addEventListener('click', async e => {
+  const b = e.target.closest('[data-act]');
+  if (!b || b.disabled) return;
+  const act = b.dataset.act, i = +b.dataset.i, f = state.files[i];
+  if (act === 'shoot') $('#shoot').click();
+  else if (act === 'addpdf') $('#addpdf').click();
+  else if (act === 'addfile' && f) addFromFiles(f);
+  else if (act === 'right' && i < state.pages.length - 1) { const p = state.pages; [p[i + 1], p[i]] = [p[i], p[i + 1]]; saveDraft(); render(); }
+  else if (act === 'moveto') askMove(i);
+  else if (act === 'reverse') { state.pages.reverse(); saveDraft(); render(); }
+  else if (act === 'choose') $('#choose').click();
+  else if (act === 'anyfile') $('#anyfile').click();
+  else if (act === 'send') makeAndSend();
+  else if (act === 'rotate') { state.pages[i].rot = (state.pages[i].rot + 90) % 360; saveDraft(); render(); }
+  else if (act === 'left' && i > 0) { const p = state.pages; [p[i - 1], p[i]] = [p[i], p[i - 1]]; saveDraft(); render(); }
+  else if (act === 'remove') { URL.revokeObjectURL(state.pages[i].url); state.pages.splice(i, 1); saveDraft(); render(); }
+  else if (act === 'clear-pages') ask('Start again?', 'The pages you’ve added for this PDF are removed from this device. Files you’ve saved aren’t affected.', 'Remove the pages', () => clearPages());
+  else if (act === 'refresh') loadFiles();
+  else if (act === 'open' && f) openFile(f);
+  else if (act === 'save' && f) saveFile(f);
+  else if (act === 'delete' && f) ask(`Delete ${displayName(f.name)}?`, 'It’s removed from every device. To remove old copies from GitHub’s history too, use Settings › Erase deleted files from the history.', 'Delete', async () => {
+    try { await removeFile(f); toast('Deleted'); } catch (err) { toast(errText(err)); } loadFiles(); });
+  else if (act === 'delete-all') ask(`Delete all ${state.files.length} files?`, 'They’re removed from every device.', 'Delete everything', async () => {
+    let n = 0; for (const x of state.files.slice()) { try { await removeFile(x); n++; } catch (err) { toast(errText(err)); break; } } toast(`Deleted ${n} ${n === 1 ? 'file' : 'files'}`); loadFiles(); });
+  else if (act === 'settings') { state.showSettings = !state.showSettings; render(); }
+  else if (act === 'erase') ask('Erase deleted files from the history?', 'GitHub will only keep the files you can see in the list now. Older versions and deleted files are gone for good.', 'Erase the history', async () => {
+    try { toast('Erasing…'); await eraseHistory(); toast('History erased'); } catch (err) { toast(errText(err)); } });
+  else if (act === 'reconnect') { state.showSetup = true; state.showSettings = false; render(); }
+  else if (act === 'close-setup') { state.showSetup = false; render(); }
+  else if (act === 'disconnect') ask('Disconnect this device?', 'Your files stay on GitHub. Connect again any time with the repository and token.', 'Disconnect', () => { cfg = null; saveCfg(); state.files = []; state.showSettings = false; });
+  else if (act === 'confirm-yes') { const c = state.confirm, mv = $('#moveto'), v = mv ? mv.value : null; state.confirm = null; render(); if (c && c.run) { await c.run(v); render(); } }
+  else if (act === 'confirm-no') { state.confirm = null; render(); }
+  else if (act === 'connect') {
+    const repo = parseRepo($('#repo').value), token = $('#token').value.trim();
+    if (!repo) { toast('Type the repository as yourname/scan-files.'); return; }
+    if (!/^(github_pat_|ghp_)[A-Za-z0-9_]{20,}$/.test(token)) { toast('That doesn’t look like a GitHub token. It starts with github_pat_.'); return; }
+    const prev = cfg;
+    cfg = { owner: repo.owner, repo: repo.repo, token };
+    try {
+      const res = await gh('GET', repoPath());
+      if (!res.ok) throw await ghErr(res);
+      const info = await res.json();
+      saveCfg(); state.showSetup = false;
+      toast(info.private === false ? 'Connected, but that repository is public. Make it private on GitHub.' : 'Connected');
+      loadFiles();
+    } catch (err) { cfg = prev; toast(errText(err)); }
+    render();
+  }
+});
+app.addEventListener('input', e => { if (e.target.id === 'name') { state.name = e.target.value; saveDraft(); } });
+app.addEventListener('change', e => {
+  if (e.target.id === 'doclook') { state.docLook = e.target.checked; saveDraft(); }
+  else if (e.target.id === 'name') { state.name = e.target.value; saveDraft(); }
+});
+app.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.target.id === 'token' || e.target.id === 'repo')) { e.preventDefault(); $('[data-act="connect"]').click(); } });
+$('#shoot').addEventListener('change', e => { const files = Array.from(e.target.files || []); e.target.value = ''; addToPdf(files); });
+$('#choose').addEventListener('change', e => { const files = Array.from(e.target.files || []); e.target.value = ''; addToPdf(files); });
+$('#anyfile').addEventListener('change', e => { const files = Array.from(e.target.files || []); e.target.value = ''; sendFiles(files); });
+$('#addpdf').addEventListener('change', e => { const files = Array.from(e.target.files || []); e.target.value = ''; addToPdf(files); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && state.confirm) { state.confirm = null; render(); }
+  if (e.key === 'Enter' && e.target && e.target.id === 'moveto') { e.preventDefault(); $('[data-act="confirm-yes"]').click(); }
+});
+// Coming back to the app checks for new files.
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && connected() && !state.busy) loadFiles(); });
+// Drop files onto the page on a computer to send them.
+// On a computer: drop photos or PDFs on "Make a PDF" to add pages, or anywhere else to send them as they are.
+document.addEventListener('dragover', e => { if (connected()) { e.preventDefault(); document.body.classList.toggle('dragging', !!(e.target.closest && e.target.closest('.new'))); } });
+document.addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('dragging'); });
+document.addEventListener('drop', e => {
+  document.body.classList.remove('dragging');
+  if (!connected() || !e.dataTransfer || !e.dataTransfer.files.length) return;
+  e.preventDefault();
+  if (e.target.closest && e.target.closest('.new')) addToPdf(Array.from(e.dataTransfer.files)); else sendFiles(e.dataTransfer.files);
+});
+
+render();
+loadDraft().then(() => { render(); loadFiles(); });
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+  window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => { /* works online without it */ }); });
+}
+})();
+</script>
+</body>
+</html>
