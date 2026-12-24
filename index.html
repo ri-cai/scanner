@@ -129,8 +129,8 @@ body.reordering, body.reordering * { cursor: grabbing; }
 .crop-busy { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(14, 16, 20, .6); font-weight: 700; }
 /* iPhone home-screen apps on iOS 26 blur the page just below the status bar; start everything beneath that blur. */
 @media (display-mode: standalone) {
-  body { padding-top: calc(env(safe-area-inset-top, 0px) + 18px); }
-  .cropper { padding-top: calc(env(safe-area-inset-top, 0px) + 18px); }
+  body { padding-top: calc(env(safe-area-inset-top, 0px) + 6px); }
+  .cropper { padding-top: calc(env(safe-area-inset-top, 0px) + 6px); }
 }
 #toast { position: fixed; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); transform: translate(-50%, 20px); padding: 12px 18px; border-radius: 12px; background: var(--ink); color: var(--bg); font-size: 15px; font-weight: 600; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; max-width: calc(100% - 32px); }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
