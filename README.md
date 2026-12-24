@@ -1,0 +1,44 @@
+# Scan
+
+An all-in-one scanner, PDF maker and file transfer for your phone and computer. Turn photos into PDFs, merge PDFs and photos in any page order, and send any file between your devices. Everything is stored in a private GitHub repository of yours, not on your phone, and you can open, download or delete it from either device.
+
+## Set it up
+
+You already know the routine from Flashcards. It takes about 5 minutes, and is easiest on a computer.
+
+### 1. Put the app online
+1. On GitHub, click **+ › New repository**. Name it `scan`, choose **Public**, and click **Create repository**.
+2. Click **uploading an existing file**, drag in all 13 files from this folder (the app, its two PDF tools and their licences, and the icons), and click **Commit changes**.
+3. Go to **Settings › Pages**. Under **Build and deployment**, set **Source** to **Deploy from a branch**, choose **main** and **/(root)**, and click **Save**.
+4. After a minute or two the app is at `https://yourname.github.io/scan/`. On your iPhone, open it in Safari or Edge and tap **Share › Add to Home Screen**.
+
+### 2. Make a private repository for your files
+Click **+ › New repository**. Name it `scan-files`, choose **Private**, tick **Add a README file**, and click **Create repository**.
+
+### 3. Let your token open it
+You can reuse your Flashcards token, which stays exactly the same:
+1. Click your profile picture, then **Settings › Developer settings › Personal access tokens › Fine-grained tokens**, and click your Flashcards token.
+2. Click **Edit**. Under **Repository access**, add `scan-files` next to `flashcards-data`, then save.
+
+(Or make a new token the same way as before: only `scan-files`, with **Contents: Read and write**.)
+
+### 4. Connect your phone and computer
+Open the app on each device, type `yourname/scan-files`, paste the token, and tap **Connect**.
+
+## Using it
+
+- **Make a PDF:** on your phone, use **Take photo**, **Photos** or **PDF** to add pages; on a computer, **Add photos** or **Add PDF**, or drop them on **Make a PDF**. In **Files**, **Add to PDF** adds a stored PDF or photo. Mix them freely.
+- **Order the pages:** drag them. On a phone, press and hold a page, then drag. Tap a page’s number to move it to a set position. **↻** rotates a page and **✕** removes it.
+- **Finish:** name it, tick **Document look** for crisp black-and-white photos, and tap **Make PDF**. **Clear** empties the pages, with a few seconds to undo.
+- **Send a file:** stores any file up to 25 MB as it is. On a computer you can also drop files anywhere else on the page.
+- **Files:** everything you’ve stored, the same on every device. **Open**, **Download** (on a phone, **Save**) and **Add to PDF**. The **✕** in a file’s corner deletes it straight away, with a few seconds to undo.
+- Photos can be JPEG, PNG, WebP, GIF, BMP or AVIF. iPhone photos (HEIC) are converted automatically when you pick them on your iPhone. Pages from PDFs are copied across exactly, so their text stays sharp.
+
+## Good to know
+
+- **Deleted files and history:** GitHub keeps old versions of deleted files in the repository’s history. To remove them for good and keep the repository small, tap **Settings › Erase deleted files from the history**. It keeps everything you can see in the list.
+- **Space:** GitHub suggests keeping a repository under 1 GB. A typical scanned page is 100 to 500 KB, so that’s thousands of pages. Erasing the history now and then frees the space taken by deleted files.
+- **Your phone’s storage:** stored files live on GitHub, not your phone. The phone only keeps pages for a PDF you haven’t made yet. Opening a file doesn’t keep a copy unless you choose to save it.
+- **Internet:** saving, sending and opening files need a connection. The app itself opens offline, and once you’ve made one PDF it can build them offline too.
+- **The PDF tools:** merging uses two free, open-source libraries included with the app: pdf-lib (MIT licence) and Mozilla’s pdf.js (Apache 2.0 licence). Their licence files come with it.
+- **Privacy:** the repository is private, so only you can see the files. Anyone with your token could read them too, so keep it to yourself.
