@@ -1,44 +1,46 @@
-# Scan
+# Speed Maths
 
-An all-in-one scanner, PDF maker and file transfer for your phone and computer. Turn photos into PDFs, merge PDFs and photos in any page order, and send any file between your devices. Everything is stored in a private GitHub repository of yours, not on your phone, and you can open, download or delete it from either device.
+Quick maths practice made for your phone, in three modes. Your phone's own keyboard opens as a number pad, and it works without internet.
 
-## Set it up
+- **Mental:** timed arithmetic like Zetamac. A right answer moves on by itself.
+- **Advanced:** fractions, decimals and percentages against the clock.
+- **Probability:** counting and probability puzzles to do in your head, made fresh each time from 50 kinds of question, with the working shown after each one. Every answer works out in your head, using cancelling and a bit of mental arithmetic.
+- **Markets:** quant-interview market making. Quote a bid and an ask on something random, like the sum of 4 dice, then update your market as each part is revealed.
 
-You already know the routine from Flashcards. It takes about 5 minutes, and is easiest on a computer.
+## Put it online
 
-### 1. Put the app online
-1. On GitHub, click **+ › New repository**. Name it `scan`, choose **Public**, and click **Create repository**.
-2. Click **uploading an existing file**, drag in all 13 files from this folder (the app, its two PDF tools and their licences, and the icons), and click **Commit changes**.
+Same steps as Flashcards, easiest on a computer.
+
+1. On GitHub, click **+ › New repository**. Name it `speed-maths`, choose **Public**, and click **Create repository**.
+2. Click **uploading an existing file**, drag in every file from this folder, and click **Commit changes**.
 3. Go to **Settings › Pages**. Under **Build and deployment**, set **Source** to **Deploy from a branch**, choose **main** and **/(root)**, and click **Save**.
-4. After a minute or two the app is at `https://yourname.github.io/scan/`. On your iPhone, open it in Safari or Edge and tap **Share › Add to Home Screen**.
+4. After a minute or two, your link is `https://yourname.github.io/speed-maths/`. Open it on your iPhone in Safari or Edge, then tap **Share › Add to Home Screen**.
 
-### 2. Make a private repository for your files
-Click **+ › New repository**. Name it `scan-files`, choose **Private**, tick **Add a README file**, and click **Create repository**.
+## Playing
 
-### 3. Let your token open it
-You can reuse your Flashcards token, which stays exactly the same:
-1. Click your profile picture, then **Settings › Developer settings › Personal access tokens › Fine-grained tokens**, and click your Flashcards token.
-2. Click **Edit**. Under **Repository access**, add `scan-files` next to `flashcards-data`, then save.
+- Pick a mode at the top of the home page, then tap **Start**. Your phone's number pad opens.
+- **Mental and Advanced:** answer as many as you can before time runs out. There's no Enter: a right answer moves on by itself.
+- **Fractions:** a phone's number pad has a . but no /, so in fraction answers the . key types /. Fractions don't need to be in lowest terms.
+- **Probability:** answer with a whole number or a fraction. A right answer shows the working; **Show answer** gives the answer and working if you're stuck; **Next question** moves on. **End** shows how you did.
+- Use the keyboard's delete key to fix a mistake. If the keyboard closes, tap anywhere on the game to bring it back.
+- Leaving the app pauses the clock in timed games. **End** stops a game without saving it.
+- **Markets:** each round is something random (the sum of dice, the product or larger of two dice, heads in a run of tosses, or cards drawn from ten numbered 1 to 10). Type a bid and an ask and tap **Quote**. If fair value (the expected final value, given what’s been revealed) is inside your market, you score up to 10, more for tighter markets. If it isn’t, a sharp trader takes the other side and you lose points. Then the next part is revealed and you quote again. You see the fair value and how it’s worked out after every quote.
+- On a computer there's no number pad: just type. Esc ends a game and Enter starts one.
 
-(Or make a new token the same way as before: only `scan-files`, with **Contents: Read and write**.)
+## Settings
 
-### 4. Connect your phone and computer
-Open the app on each device, type `yourname/scan-files`, paste the token, and tap **Connect**.
+Each mode has its own settings on the home page.
 
-## Using it
 
-- **Make a PDF:** on your phone, use **Take photo**, **Photos** or **PDF** to add pages; on a computer, **Add photos** or **Add PDF**, or drop them on **Make a PDF**. In **Files**, **Add to PDF** adds a stored PDF or photo. Mix them freely.
-- **Order the pages:** drag them. On a phone, press and hold a page, then drag. Tap a page’s number to move it to a set position. **↻** rotates a page and **✕** removes it.
-- **Finish:** name it, tick **Document look** for crisp black-and-white photos, and tap **Make PDF**. **Clear** empties the pages, with a few seconds to undo.
-- **Send a file:** stores any file up to 25 MB as it is. On a computer you can also drop files anywhere else on the page.
-- **Files:** everything you’ve stored, the same on every device. **Open**, **Download** (on a phone, **Save**) and **Add to PDF**. The **✕** in a file’s corner deletes it straight away, with a few seconds to undo.
-- Photos can be JPEG, PNG, WebP, GIF, BMP or AVIF. iPhone photos (HEIC) are converted automatically when you pick them on your iPhone. Pages from PDFs are copied across exactly, so their text stays sharp.
+- **Addition:** two number ranges, 2–100 + 2–100 to start with. **Subtraction** uses addition problems in reverse, so answers are never negative.
+- **Multiplication:** 2–12 × 2–100 to start with. **Division** uses multiplication problems in reverse, so answers are whole numbers.
+- **Time:** 30 seconds, 1, 2 or 5 minutes. Two minutes matches Zetamac.
+- **Advanced:** choose which conversions to practise. **Thirds, sevenths and others** adds fractions that never end; the question then says how to round.
+- **Markets:** 3, 5 or 10 rounds a game.
+- **Probability:** choose from dice and coins, cards, drawing from a bag, counting and arrangements, expected value, conditional probability, random points and sticks, and Markov chains and random walks.
+- In timed modes, your best score and the chart of recent scores only compare games played with the same settings.
 
 ## Good to know
 
-- **Deleted files and history:** GitHub keeps old versions of deleted files in the repository’s history. To remove them for good and keep the repository small, tap **Settings › Erase deleted files from the history**. It keeps everything you can see in the list.
-- **Space:** GitHub suggests keeping a repository under 1 GB. A typical scanned page is 100 to 500 KB, so that’s thousands of pages. Erasing the history now and then frees the space taken by deleted files.
-- **Your phone’s storage:** stored files live on GitHub, not your phone. The phone only keeps pages for a PDF you haven’t made yet. Opening a file doesn’t keep a copy unless you choose to save it.
-- **Internet:** saving, sending and opening files need a connection. The app itself opens offline, and once you’ve made one PDF it can build them offline too.
-- **The PDF tools:** merging uses two free, open-source libraries included with the app: pdf-lib (MIT licence) and Mozilla’s pdf.js (Apache 2.0 licence). Their licence files come with it.
-- **Privacy:** the repository is private, so only you can see the files. Anyone with your token could read them too, so keep it to yourself.
+- Scores are saved on each device and don't sync.
+- Removing the home-screen icon or clearing your browser's website data erases them.

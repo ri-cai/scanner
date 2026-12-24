@@ -1,6 +1,6 @@
-// Keeps Scan working offline. App files are fetched fresh whenever you're online, so updates arrive;
-// fonts and the math renderer are kept after their first download. Sync traffic always goes straight to GitHub.
-const CACHE = 'scan-v1';
+// Keeps Speed Maths working offline. App files are fetched fresh whenever you're online, so updates arrive;
+// fonts and the math renderer are kept after their first download.
+const CACHE = 'speedmaths-v1';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './apple-touch-icon.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
