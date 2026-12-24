@@ -84,6 +84,7 @@ body.reordering, body.reordering * { cursor: grabbing; }
 .sheet .num { position: absolute; left: 4px; top: 4px; min-width: 30px; height: 30px; padding: 0 8px; border: 0; border-radius: 15px; background: var(--ink); color: var(--bg); font-size: 14px; font-weight: 700; display: grid; place-items: center; }
 .cap { margin-top: 4px; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .page-tools { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; margin-top: 4px; }
+.page-tools.three { grid-template-columns: repeat(3, 1fr); }
 .page-tools button { min-height: 34px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--muted); font-size: 15px; font-weight: 600; }
 .empty-pages { padding: 22px 16px; border: 2px dashed var(--line); border-radius: 12px; color: var(--muted); text-align: center; }
 .field { display: grid; gap: 6px; }
@@ -108,6 +109,24 @@ body.reordering, body.reordering * { cursor: grabbing; }
 .setup p { margin: 0; color: var(--muted); }
 .panel { display: grid; gap: 12px; padding: 18px; border-radius: 14px; background: var(--surface); box-shadow: 0 0 0 1px var(--line); }
 .panel p { margin: 0; color: var(--muted); font-size: 15px; }
+.sizerow { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--surface); }
+.seg button { min-height: 40px; padding: 0 12px; border: 0; background: transparent; font-size: 15px; font-weight: 600; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+/* straightening a photo */
+.cropper { position: fixed; inset: 0; z-index: 60; display: grid; grid-template-rows: auto 1fr auto; background: #0E1014; color: #fff; padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px); touch-action: none; user-select: none; -webkit-user-select: none; }
+.crop-top, .crop-bottom { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; }
+.crop-top b { font-size: 17px; }
+.cropper button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: rgba(255, 255, 255, .12); color: #fff; font-size: 16px; font-weight: 600; }
+.cropper button.go { background: #fff; color: #0E1014; }
+.crop-bottom { justify-content: center; }
+.crop-area { position: relative; overflow: hidden; }
+.crop-area canvas.view { position: absolute; inset: 0; width: 100%; height: 100%; }
+.handle { position: absolute; width: 46px !important; height: 46px; min-height: 0 !important; margin: -23px 0 0 -23px; padding: 0 !important; border-radius: 50% !important; background: transparent !important; touch-action: none; }
+.handle::after { content: ""; position: absolute; inset: 12px; border: 3px solid #fff; border-radius: 50%; background: rgba(59, 130, 246, .55); box-shadow: 0 1px 4px rgba(0, 0, 0, .5); }
+.loupe { position: absolute; width: 112px; height: 112px; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 4px 16px rgba(0, 0, 0, .5); pointer-events: none; }
+.crop-busy { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(14, 16, 20, .6); font-weight: 700; }
 #toast { position: fixed; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); transform: translate(-50%, 20px); padding: 12px 18px; border-radius: 12px; background: var(--ink); color: var(--bg); font-size: 15px; font-weight: 600; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; max-width: calc(100% - 32px); }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
 #toast.action { display: flex; align-items: center; gap: 14px; pointer-events: auto; }
@@ -186,7 +205,7 @@ function parseRepo(v) {
 function toB64(bytes) { let bin = ''; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(bin); }
 
 /* ---------- files on GitHub ---------- */
-const state = { files: [], loading: false, busy: '', pages: [], sources: {}, name: '', docLook: false, confirm: null, online: null };
+const state = { files: [], loading: false, busy: '', pages: [], sources: {}, name: '', docLook: false, size: (() => { try { return localStorage.getItem('scan-size') || 'normal'; } catch (e) { return 'normal'; } })(), confirm: null, online: null };
 async function loadFiles() {
   if (!connected()) return;
   state.loading = true;
@@ -267,14 +286,14 @@ function saveDraft() {
     for (const id of used) if (state.sources[id]) sources[id] = state.sources[id];
     state.sources = sources;
     const pages = state.pages.map(p => { const o = Object.assign({}, p); delete o.url; return o; });
-    dbDo('readwrite', st => st.put({ name: state.name, docLook: state.docLook, sources, pages }, 'draft')).catch(() => { /* kept in memory only */ });
+    dbDo('readwrite', st => st.put({ name: state.name, docLook: state.docLook, size: state.size, sources, pages }, 'draft')).catch(() => { /* kept in memory only */ });
   }, 200);
 }
 async function loadDraft() {
   try {
     const d = await dbDo('readonly', st => st.get('draft'));
     if (d && Array.isArray(d.pages)) {
-      state.name = d.name || ''; state.docLook = !!d.docLook; state.sources = d.sources || {};
+      state.name = d.name || ''; state.docLook = !!d.docLook; state.sources = d.sources || {}; if (SIZE_SET[d.size]) state.size = d.size;
       state.pages = d.pages
         .map(p => Object.assign({ kind: 'photo', label: 'Photo' }, p))
         .filter(p => (p.kind === 'pdf' ? state.sources[p.src] && p.thumb : p.blob))
@@ -400,6 +419,204 @@ function askMove(i) {
   setTimeout(() => { const el = $('#moveto'); if (el) { el.focus(); el.select(); } }, 30);
 }
 
+/* ---------- straightening a photo: drag four corners onto the page's corners ---------- */
+const CROP_ICON = '<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3.5 5 14 3l1 10.5L4 15z"/><circle cx="3.5" cy="5" r="1.4" fill="currentColor"/><circle cx="14" cy="3" r="1.4" fill="currentColor"/><circle cx="15" cy="13.5" r="1.4" fill="currentColor"/><circle cx="4" cy="15" r="1.4" fill="currentColor"/></svg>';
+// Finds a light sheet of paper on a darker background: the biggest bright patch, then its four outermost corners.
+function detectQuad(img) {
+  const sw = img.naturalWidth, sh = img.naturalHeight, k = Math.min(1, 320 / Math.max(sw, sh));
+  const w = Math.max(8, Math.round(sw * k)), h = Math.max(8, Math.round(sh * k)), n = w * h;
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const g = cv.getContext('2d'); g.drawImage(img, 0, 0, w, h);
+  const px = g.getImageData(0, 0, w, h).data, Y = new Uint8Array(n), hist = new Float64Array(256);
+  for (let i = 0; i < n; i++) { const v = (px[i * 4] * 299 + px[i * 4 + 1] * 587 + px[i * 4 + 2] * 114) / 1000 | 0; Y[i] = v; hist[v]++; }
+  let sum = 0; for (let t = 0; t < 256; t++) sum += t * hist[t];
+  let sumB = 0, wB = 0, best = -1, thr = 128;
+  for (let t = 0; t < 256; t++) {   // Otsu: the brightness that best splits paper from background
+    wB += hist[t]; if (!wB) continue; const wF = n - wB; if (!wF) break;
+    sumB += t * hist[t]; const mB = sumB / wB, mF = (sum - sumB) / wF, between = wB * wF * (mB - mF) * (mB - mF);
+    if (between > best) { best = between; thr = t; }
+  }
+  const lab = new Int32Array(n).fill(-1), stack = new Int32Array(n);
+  let bestId = -1, bestSize = 0;
+  for (let i = 0; i < n; i++) {
+    if (Y[i] <= thr || lab[i] >= 0) continue;
+    let top = 0, size = 0; stack[top++] = i; lab[i] = i;
+    while (top) {
+      const j = stack[--top]; size++;
+      const x = j % w, nb = [x > 0 ? j - 1 : -1, x < w - 1 ? j + 1 : -1, j - w, j + w];
+      for (const q of nb) if (q >= 0 && q < n && Y[q] > thr && lab[q] < 0) { lab[q] = i; stack[top++] = q; }
+    }
+    if (size > bestSize) { bestSize = size; bestId = i; }
+  }
+  if (bestSize < n * 0.12 || bestSize > n * 0.97) return null;
+  let tl, tr, br, bl, mnS = Infinity, mxS = -Infinity, mnD = Infinity, mxD = -Infinity;
+  for (let j = 0; j < n; j++) if (lab[j] === bestId) {
+    const x = j % w, y = (j / w) | 0, a = x + y, d = x - y;
+    if (a < mnS) { mnS = a; tl = [x, y]; } if (a > mxS) { mxS = a; br = [x + 1, y + 1]; }
+    if (d > mxD) { mxD = d; tr = [x + 1, y]; } if (d < mnD) { mnD = d; bl = [x, y + 1]; }
+  }
+  const q = [tl, tr, br, bl].map(([x, y]) => [Math.min(sw, Math.max(0, x / k)), Math.min(sh, Math.max(0, y / k))]);
+  return quadArea(q) > 0.15 * sw * sh && isConvex(q) ? q : null;
+}
+const quadArea = q => Math.abs(q.reduce((a, p, i) => { const r = q[(i + 1) % 4]; return a + p[0] * r[1] - r[0] * p[1]; }, 0)) / 2;
+function isConvex(q) { let sign = 0; for (let i = 0; i < 4; i++) { const a = q[i], b = q[(i + 1) % 4], c = q[(i + 2) % 4], z = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]); if (Math.abs(z) < 1e-9) return false; if (!sign) sign = Math.sign(z); else if (Math.sign(z) !== sign) return false; } return true; }
+const fullQuad = img => [[0, 0], [img.naturalWidth, 0], [img.naturalWidth, img.naturalHeight], [0, img.naturalHeight]];
+function insetQuad(img) { const w = img.naturalWidth, h = img.naturalHeight, m = 0.06; return [[w * m, h * m], [w * (1 - m), h * m], [w * (1 - m), h * (1 - m)], [w * m, h * (1 - m)]]; }
+// The perspective map from the flat page back onto the photo, from the four corner pairs.
+function homography(src, dst) {
+  const A = [], b = [];
+  for (let i = 0; i < 4; i++) { const [u, v] = dst[i], [x, y] = src[i]; A.push([u, v, 1, 0, 0, 0, -u * x, -v * x]); b.push(x); A.push([0, 0, 0, u, v, 1, -u * y, -v * y]); b.push(y); }
+  for (let c = 0; c < 8; c++) {
+    let p = c; for (let r = c + 1; r < 8; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
+    [A[c], A[p]] = [A[p], A[c]]; [b[c], b[p]] = [b[p], b[c]];
+    for (let r = c + 1; r < 8; r++) { const f = A[r][c] / A[c][c]; for (let k = c; k < 8; k++) A[r][k] -= f * A[c][k]; b[r] -= f * b[c]; }
+  }
+  const h = Array(8).fill(0);
+  for (let r = 7; r >= 0; r--) { let t = b[r]; for (let k = r + 1; k < 8; k++) t -= A[r][k] * h[k]; h[r] = t / A[r][r]; }
+  return h;
+}
+function warp(img, quad, maxSide = 2200) {
+  const d = (a, c) => Math.hypot(a[0] - c[0], a[1] - c[1]);
+  let W = Math.max(d(quad[0], quad[1]), d(quad[3], quad[2])), H = Math.max(d(quad[0], quad[3]), d(quad[1], quad[2]));
+  const k = Math.min(1, maxSide / Math.max(W, H)); W = Math.max(1, Math.round(W * k)); H = Math.max(1, Math.round(H * k));
+  const sw = img.naturalWidth, sh = img.naturalHeight;
+  const sc = document.createElement('canvas'); sc.width = sw; sc.height = sh;
+  const sg = sc.getContext('2d'); sg.drawImage(img, 0, 0); const S = sg.getImageData(0, 0, sw, sh).data;
+  const out = document.createElement('canvas'); out.width = W; out.height = H;
+  const og = out.getContext('2d'), O = og.createImageData(W, H), D = O.data;
+  const hm = homography(quad, [[0, 0], [W, 0], [W, H], [0, H]]);
+  for (let v = 0; v < H; v++) {
+    let nx = hm[0] * 0.5 + hm[1] * (v + 0.5) + hm[2], ny = hm[3] * 0.5 + hm[4] * (v + 0.5) + hm[5], dz = hm[6] * 0.5 + hm[7] * (v + 0.5) + 1;
+    for (let u = 0, o = v * W * 4; u < W; u++, o += 4) {
+      const x = nx / dz - 0.5, y = ny / dz - 0.5;
+      nx += hm[0]; ny += hm[3]; dz += hm[6];
+      const x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0;
+      const xa = x0 < 0 ? 0 : x0 >= sw ? sw - 1 : x0, xb = x0 + 1 < 0 ? 0 : x0 + 1 >= sw ? sw - 1 : x0 + 1;
+      const ya = y0 < 0 ? 0 : y0 >= sh ? sh - 1 : y0, yb = y0 + 1 < 0 ? 0 : y0 + 1 >= sh ? sh - 1 : y0 + 1;
+      const i00 = (ya * sw + xa) * 4, i10 = (ya * sw + xb) * 4, i01 = (yb * sw + xa) * 4, i11 = (yb * sw + xb) * 4;
+      for (let c = 0; c < 3; c++) D[o + c] = (S[i00 + c] * (1 - fx) + S[i10 + c] * fx) * (1 - fy) + (S[i01 + c] * (1 - fx) + S[i11 + c] * fx) * fy;
+      D[o + 3] = 255;
+    }
+  }
+  og.putImageData(O, 0, 0);
+  return out;
+}
+const crop = { el: null, page: null, img: null, url: '', quad: null, fit: null, drag: -1 };
+async function openCrop(i) {
+  const p = state.pages[i]; if (!p || p.kind === 'pdf') return;
+  let loaded; try { loaded = await loadImg(p.orig || p.blob); } catch (e) { toast('Couldn’t open that photo.'); return; }
+  Object.assign(crop, { page: p, img: loaded.img, url: loaded.url, drag: -1 });
+  crop.quad = p.quad ? p.quad.map(c => c.slice()) : (detectQuad(loaded.img) || insetQuad(loaded.img));
+  const el = document.createElement('div');
+  el.className = 'cropper'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Straighten');
+  el.innerHTML = `<div class="crop-top"><button data-c="cancel">Cancel</button><b>Straighten</b><button class="go" data-c="done">Done</button></div>
+    <div class="crop-area"><canvas class="view"></canvas>${[0, 1, 2, 3].map(k => `<button class="handle" data-k="${k}" aria-label="Corner ${k + 1}"></button>`).join('')}<canvas class="loupe" width="224" height="224" hidden></canvas></div>
+    <div class="crop-bottom"><button data-c="auto">Find edges</button><button data-c="whole">Whole photo</button></div>`;
+  document.body.appendChild(el); crop.el = el;
+  el.addEventListener('click', onCropClick);
+  el.addEventListener('pointerdown', onCropDown);
+  el.addEventListener('pointermove', onCropMove);
+  el.addEventListener('pointerup', onCropUp); el.addEventListener('pointercancel', onCropUp);
+  window.addEventListener('resize', drawCrop);
+  drawCrop();
+}
+function closeCrop() {
+  if (!crop.el) return;
+  window.removeEventListener('resize', drawCrop);
+  crop.el.remove(); crop.el = null; URL.revokeObjectURL(crop.url); crop.page = null; crop.img = null;
+}
+function drawCrop() {
+  if (!crop.el) return;
+  const area = crop.el.querySelector('.crop-area'), cv = crop.el.querySelector('canvas.view'), dpr = window.devicePixelRatio || 1;
+  const aw = area.clientWidth, ah = area.clientHeight, iw = crop.img.naturalWidth, ih = crop.img.naturalHeight;
+  const s = Math.min((aw - 48) / iw, (ah - 48) / ih), ox = (aw - iw * s) / 2, oy = (ah - ih * s) / 2;
+  crop.fit = { s, ox, oy };
+  cv.width = Math.round(aw * dpr); cv.height = Math.round(ah * dpr);
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, aw, ah);
+  g.drawImage(crop.img, ox, oy, iw * s, ih * s);
+  const P = crop.quad.map(([x, y]) => [ox + x * s, oy + y * s]);
+  g.beginPath(); g.rect(ox, oy, iw * s, ih * s); g.moveTo(...P[0]); for (let k = 1; k < 4; k++) g.lineTo(...P[k]); g.closePath();
+  g.fillStyle = 'rgba(0, 0, 0, .5)'; g.fill('evenodd');
+  g.beginPath(); g.moveTo(...P[0]); for (let k = 1; k < 4; k++) g.lineTo(...P[k]); g.closePath();
+  g.lineWidth = 2; g.strokeStyle = '#3B82F6'; g.stroke();
+  crop.el.querySelectorAll('.handle').forEach((h, k) => { h.style.left = P[k][0] + 'px'; h.style.top = P[k][1] + 'px'; });
+}
+function cropPoint(e) {
+  const r = crop.el.querySelector('.crop-area').getBoundingClientRect(), { s, ox, oy } = crop.fit;
+  return [Math.min(crop.img.naturalWidth, Math.max(0, (e.clientX - r.left - ox) / s)), Math.min(crop.img.naturalHeight, Math.max(0, (e.clientY - r.top - oy) / s))];
+}
+function onCropDown(e) {
+  const h = e.target.closest('.handle'); if (!h) return;
+  e.preventDefault(); crop.drag = +h.dataset.k; h.setPointerCapture(e.pointerId); onCropMove(e);
+}
+function onCropMove(e) {
+  if (crop.drag < 0) return;
+  crop.quad[crop.drag] = cropPoint(e); drawCrop();
+  // A magnified view next to your finger, so the corner can go exactly on the page's corner.
+  const lp = crop.el.querySelector('.loupe'), area = crop.el.querySelector('.crop-area'), r = area.getBoundingClientRect();
+  const [x, y] = crop.quad[crop.drag], zoom = 2.5, R = 112;
+  const lx = e.clientX - r.left, ly = e.clientY - r.top;
+  lp.hidden = false; lp.style.left = Math.min(r.width - R - 6, Math.max(6, lx - R / 2)) + 'px'; lp.style.top = (ly - R - 50 < 6 ? ly + 50 : ly - R - 50) + 'px';
+  const g = lp.getContext('2d'), size = lp.width, half = size / 2, srcHalf = (R / 2) / (zoom * crop.fit.s);
+  g.fillStyle = '#000'; g.fillRect(0, 0, size, size);
+  g.drawImage(crop.img, x - srcHalf, y - srcHalf, srcHalf * 2, srcHalf * 2, 0, 0, size, size);
+  g.strokeStyle = '#3B82F6'; g.lineWidth = 3; g.beginPath(); g.moveTo(half, half - 22); g.lineTo(half, half + 22); g.moveTo(half - 22, half); g.lineTo(half + 22, half); g.stroke();
+}
+function onCropUp() { if (crop.drag < 0) return; crop.drag = -1; const lp = crop.el && crop.el.querySelector('.loupe'); if (lp) lp.hidden = true; }
+async function onCropClick(e) {
+  const b = e.target.closest('[data-c]'); if (!b) return;
+  const c = b.dataset.c, p = crop.page;
+  if (c === 'cancel') closeCrop();
+  else if (c === 'auto') { const q = detectQuad(crop.img); if (q) { crop.quad = q; drawCrop(); } else toast('Couldn’t find the page’s edges. Drag the corners instead.'); }
+  else if (c === 'whole') { crop.quad = fullQuad(crop.img); drawCrop(); }
+  else if (c === 'done') {
+    if (!isConvex(crop.quad) || quadArea(crop.quad) < 100) { toast('The corners cross over. Drag them back onto the page’s corners.'); return; }
+    const whole = crop.quad.every((pt, k) => Math.hypot(pt[0] - fullQuad(crop.img)[k][0], pt[1] - fullQuad(crop.img)[k][1]) < 1);
+    crop.el.querySelector('.crop-area').insertAdjacentHTML('beforeend', '<div class="crop-busy">Straightening…</div>');
+    await new Promise(r => setTimeout(r, 30));
+    try {
+      if (whole) {
+        if (p.orig) { URL.revokeObjectURL(p.url); p.blob = p.orig; p.w = crop.img.naturalWidth; p.h = crop.img.naturalHeight; delete p.orig; delete p.quad; p.url = URL.createObjectURL(p.blob); }
+      } else {
+        const out = warp(crop.img, crop.quad), blob = await toBlob(out, 'image/jpeg', 0.9);
+        if (!p.orig) p.orig = p.blob;
+        URL.revokeObjectURL(p.url);
+        Object.assign(p, { blob, w: out.width, h: out.height, quad: crop.quad.map(pt => pt.slice()), url: URL.createObjectURL(blob) });
+      }
+      saveDraft(); closeCrop(); render();
+    } catch (er) { toast('Couldn’t straighten that photo.'); closeCrop(); }
+  }
+}
+
+/* ---------- shrinking a PDF that's already in Files ---------- */
+async function shrinkFile(f) {
+  const name = displayName(f.name).replace(/\.pdf$/i, '');
+  try {
+    toast('Shrinking…', 120000);
+    const bytes = new Uint8Array(await (await download(f)).arrayBuffer());
+    const [pdfjs, { PDFDocument }] = await Promise.all([loadPdfjs(), loadPdfLib()]);
+    let doc;
+    try { doc = await pdfjs.getDocument({ data: bytes.slice() }).promise; } catch (e) { toast('That PDF can’t be shrunk; it may be password-protected.'); return; }
+    const out = await PDFDocument.create();
+    for (let n = 1; n <= doc.numPages; n++) {
+      if (doc.numPages > 2) toast(`Shrinking: page ${n} of ${doc.numPages}…`, 120000);
+      const page = await doc.getPage(n), base = page.getViewport({ scale: 1 });
+      const vp = page.getViewport({ scale: Math.min(150 / 72, 1600 / Math.max(base.width, base.height)) });
+      const cv = document.createElement('canvas'); cv.width = Math.ceil(vp.width); cv.height = Math.ceil(vp.height);
+      const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
+      await page.render({ canvasContext: g, viewport: vp }).promise;
+      const img = await out.embedJpg(new Uint8Array(await (await toBlob(cv, 'image/jpeg', 0.7)).arrayBuffer()));
+      out.addPage([base.width, base.height]).drawImage(img, { x: 0, y: 0, width: base.width, height: base.height });
+    }
+    out.setTitle(name + ' (smaller)'); out.setCreator('Scan'); out.setProducer('Scan');
+    const pdf = await out.save();
+    if (pdf.length > bytes.length * 0.9) { toast('That PDF is already about as small as it can be.'); return; }
+    await upload(`${stamp()} ${name} (smaller).pdf`, pdf);
+    toast(`Shrunk from ${sizeOf(bytes.length)} to ${sizeOf(pdf.length)}`, 3000);
+    loadFiles();
+  } catch (e) { toast(errText(e)); }
+}
+
 /* ---------- making the PDF ---------- */
 // "Document look": grey, with the paper pushed to white and the ink darkened.
 function documentLook(g, w, h) {
@@ -415,16 +632,21 @@ function documentLook(g, w, h) {
   for (let i = 0; i < px.length; i += 4) { const y = lut[px[i]]; px[i] = px[i + 1] = px[i + 2] = y; }
   g.putImageData(d, 0, 0);
 }
-async function pageJpeg(p, doc) {
+// Size: how big photos are on the page and how hard they're compressed.
+const SIZES = [['normal', 'Normal'], ['smaller', 'Smaller'], ['smallest', 'Smallest']];
+const SIZE_SET = { normal: [2200, 0.85, 0.8], smaller: [1600, 0.72, 0.66], smallest: [1100, 0.6, 0.52] };
+async function pageJpeg(p, doc, size = 'normal') {
   const { img, url } = await loadImg(p.blob);
   try {
-    const rot = ((p.rot % 360) + 360) % 360, swap = rot === 90 || rot === 270, w = swap ? p.h : p.w, h = swap ? p.w : p.h;
+    const [maxSide, q, qDoc] = SIZE_SET[size] || SIZE_SET.normal, k = Math.min(1, maxSide / Math.max(p.w, p.h));
+    const pw = Math.max(1, Math.round(p.w * k)), ph = Math.max(1, Math.round(p.h * k));
+    const rot = ((p.rot % 360) + 360) % 360, swap = rot === 90 || rot === 270, w = swap ? ph : pw, h = swap ? pw : ph;
     const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
     const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h);
-    g.translate(w / 2, h / 2); g.rotate(rot * Math.PI / 180); g.drawImage(img, -p.w / 2, -p.h / 2, p.w, p.h);
+    g.translate(w / 2, h / 2); g.rotate(rot * Math.PI / 180); g.drawImage(img, -pw / 2, -ph / 2, pw, ph);
     g.setTransform(1, 0, 0, 1, 0, 0);
     if (doc) documentLook(g, w, h);
-    const blob = await toBlob(cv, 'image/jpeg', doc ? 0.8 : 0.85);
+    const blob = await toBlob(cv, 'image/jpeg', doc ? qDoc : q);
     return { bytes: new Uint8Array(await blob.arrayBuffer()), w, h };
   } finally { URL.revokeObjectURL(url); }
 }
@@ -449,7 +671,7 @@ async function makeAndSend() {
         if (pg.rot) cp.setRotation(degrees(((cp.getRotation().angle || 0) + pg.rot) % 360));
         out.addPage(cp);
       } else {
-        const j = await pageJpeg(pg, state.docLook), img = await out.embedJpg(j.bytes);
+        const j = await pageJpeg(pg, state.docLook, state.size), img = await out.embedJpg(j.bytes);
         const [PW, PH] = j.w > j.h ? [841.89, 595.28] : [595.28, 841.89], sc = Math.min(PW / j.w, PH / j.h);
         out.addPage([PW, PH]).drawImage(img, { x: (PW - j.w * sc) / 2, y: (PH - j.h * sc) / 2, width: j.w * sc, height: j.h * sc });
       }
@@ -461,7 +683,7 @@ async function makeAndSend() {
     await upload(`${stamp()} ${title}.pdf`, pdf);
     clearPages();
     state.busy = '';
-    toast('Saved', 1500);
+    toast(`Saved, ${sizeOf(pdf.length)}`, 1800);
     loadFiles();
   } catch (e) {
     state.busy = ''; render();
@@ -548,7 +770,7 @@ function tilesHtml() {
     return `<div class="page${lifted ? ' placeholder' : ''}" data-id="${p.id}">
       <div class="sheet"><img src="${p.url}" alt="Page ${i + 1}" draggable="false" style="transform: rotate(${p.rot}deg)${sideways ? '; max-width: 140px; max-height: 104px' : ''}"><button class="num" data-act="moveto" data-i="${i}" aria-label="Page ${i + 1}. Choose where to move it">${i + 1}</button></div>
       ${p.kind === 'pdf' ? `<div class="cap">${esc(p.label || 'PDF page')}</div>` : ''}
-      <div class="page-tools"><button data-act="rotate" data-i="${i}" aria-label="Rotate page ${i + 1}">↻</button><button data-act="remove" data-i="${i}" aria-label="Remove page ${i + 1}">✕</button></div>
+      <div class="page-tools${p.kind === 'pdf' ? '' : ' three'}"><button data-act="rotate" data-i="${i}" aria-label="Rotate page ${i + 1}">↻</button>${p.kind === 'pdf' ? '' : `<button data-act="crop" data-i="${i}" aria-label="Straighten page ${i + 1}">${CROP_ICON}</button>`}<button data-act="remove" data-i="${i}" aria-label="Remove page ${i + 1}">✕</button></div>
     </div>`;
   }).join('');
 }
@@ -564,7 +786,8 @@ function newHtml() {
     ${adds}
     ${n ? `<div class="pages" aria-label="Pages">${tilesHtml()}</div>
     <label class="field"><span>Name</span><input type="text" id="name" value="${esc(state.name)}" maxlength="80" autocomplete="off"></label>
-    ${hasPhotos ? `<label class="check"><input type="checkbox" id="doclook"${state.docLook ? ' checked' : ''}> Document look</label>` : ''}
+    ${hasPhotos ? `<label class="check"><input type="checkbox" id="doclook"${state.docLook ? ' checked' : ''}> Document look</label>
+    <div class="sizerow"><span>Size</span><span class="seg" role="group" aria-label="Size">${SIZES.map(([k, n]) => `<button data-act="size" data-v="${k}" aria-pressed="${state.size === k}">${n}</button>`).join('')}</span></div>` : ''}
     <div class="finish"><button class="btn primary big" data-act="send"${state.busy ? ' disabled' : ''}>Make PDF</button><button class="btn big" data-act="clear-pages">Clear</button></div>` : ''}
     ${state.busy ? `<p class="progress" role="status">${esc(state.busy)}</p>` : ''}
   </section>`;
@@ -577,7 +800,7 @@ function filesHtml() {
       <span class="badge" aria-hidden="true">${esc((extOf(f.name) || 'FILE').toUpperCase().slice(0, 4))}</span>
       <span class="fname">${esc(displayName(f.name))}</span>
       <span class="fmeta">${esc(sizeOf(f.size))}${whenOf(f.name) ? ', sent ' + esc(whenOf(f.name)) : ''}</span>
-      <div class="factions"><button class="btn" data-act="open" data-i="${i}">Open</button><button class="btn" data-act="save" data-i="${i}">${isTouch() ? 'Save' : 'Download'}</button>${canAddToPdf(f.name) ? `<button class="btn" data-act="addfile" data-i="${i}">Add to PDF</button>` : ''}</div>
+      <div class="factions"><button class="btn" data-act="open" data-i="${i}">Open</button><button class="btn" data-act="save" data-i="${i}">${isTouch() ? 'Save' : 'Download'}</button>${canAddToPdf(f.name) ? `<button class="btn" data-act="addfile" data-i="${i}">Add to PDF</button>` : ''}${/\.pdf$/i.test(f.name) && f.size > 300 * 1024 ? `<button class="btn" data-act="shrink" data-i="${i}">Shrink</button>` : ''}</div>
       <button class="fdel" data-act="fdel" data-i="${i}" aria-label="Delete ${esc(displayName(f.name))}">✕</button>
     </div>`).join('');
   return `<section aria-label="Files">
@@ -702,6 +925,9 @@ app.addEventListener('click', async e => {
   else if (act === 'choose') $('#choose').click();
   else if (act === 'anyfile') $('#anyfile').click();
   else if (act === 'send') makeAndSend();
+  else if (act === 'crop') openCrop(i);
+  else if (act === 'size') { state.size = b.dataset.v; try { localStorage.setItem('scan-size', state.size); } catch (er) { /* fine */ } saveDraft(); render(); }
+  else if (act === 'shrink' && f) ask('Shrink this PDF?', 'You’ll get a smaller copy next to it. Its pages become pictures, so their text can’t be selected or searched.', 'Shrink', () => shrinkFile(f), false);
   else if (act === 'rotate') { state.pages[i].rot = (state.pages[i].rot + 90) % 360; saveDraft(); render(); }
   else if (act === 'left' && i > 0) { const p = state.pages; [p[i - 1], p[i]] = [p[i], p[i - 1]]; saveDraft(); render(); }
   else if (act === 'remove') { URL.revokeObjectURL(state.pages[i].url); state.pages.splice(i, 1); saveDraft(); render(); }
@@ -769,6 +995,7 @@ document.addEventListener('drop', e => {
   if (e.target.closest && e.target.closest('.new')) addToPdf(Array.from(e.dataTransfer.files)); else sendFiles(e.dataTransfer.files);
 });
 
+window.__scan = { state, crop };   // lets the tests look inside
 render();
 loadDraft().then(() => { render(); loadFiles(); });
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {

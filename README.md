@@ -28,6 +28,9 @@ Open the app on each device, type `yourname/scan-files`, paste the token, and ta
 ## Using it
 
 - **Make a PDF:** on your phone, use **Take photo**, **Photos** or **PDF** to add pages; on a computer, **Add photos** or **Add PDF**, or drop them on **Make a PDF**. In **Files**, **Add to PDF** adds a stored PDF or photo. Mix them freely.
+- **Straighten a photo:** tap the corners button on a photo page. Scan finds the page's edges by itself (a light page on a darker background works best); drag any corner to adjust, with a magnifier under your finger. **Done** flattens it into a proper rectangle. **Whole photo** puts the original back.
+- **Size:** choose **Normal**, **Smaller** or **Smallest** before making a PDF. Smallest is about a sixth of the size, which is handy for email.
+- **Shrink:** big PDFs in **Files** get a **Shrink** button that saves a smaller copy next to the original. Its pages become pictures, so their text can't be selected.
 - **Order the pages:** drag them. On a phone, press and hold a page, then drag. Tap a page’s number to move it to a set position. **↻** rotates a page and **✕** removes it.
 - **Finish:** name it, tick **Document look** for crisp black-and-white photos, and tap **Make PDF**. **Clear** empties the pages, with a few seconds to undo.
 - **Send a file:** stores any file up to 25 MB as it is. On a computer you can also drop files anywhere else on the page.
