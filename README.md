@@ -45,3 +45,16 @@ Open the app on each device, type `yourname/scan-files`, paste the token, and ta
 - **Internet:** saving, sending and opening files need a connection. The app itself opens offline, and once you’ve made one PDF it can build them offline too.
 - **The PDF tools:** merging uses two free, open-source libraries included with the app: pdf-lib (MIT licence) and Mozilla’s pdf.js (Apache 2.0 licence). Their licence files come with it.
 - **Privacy:** the repository is private, so only you can see the files. Anyone with your token could read them too, so keep it to yourself.
+
+## Phone and PC, both ways
+- **Links and text**: type or paste into **Link or text** and tap **Send**. It appears under **Links and text** on your other devices: tap a link to open it, tap text to copy it.
+- **Without opening Scan**: Settings › Shortcuts has the iPhone shortcuts (Send to PC, Send link to PC, From PC), a **Send to phone** bookmark button for your browser, and a Windows installer that adds **Send to › Phone** to the right-click menu, plus **Send clipboard to phone** (Ctrl+Alt+P) and **From phone** (Ctrl+Alt+O).
+- Links and text are stored as small files in the `notes` folder of your files repository.
+
+## Updating your apps
+Open **Settings › Update your apps** (or `update.html`). Connect once with a token that can write to your iq, scan and FlashCards repositories. Then pick the app, choose the zip, and tap **Update**: only new or changed files are sent, in one go. It checks the zip belongs to that app first.
+- Includes JSZip 3.10.1 (MIT licence).
+
+## Reading without internet
+- **Open** shows PDFs, photos and text files inside Scan, with zoom, and remembers the page you were on.
+- Tap the arrow next to a file to **keep it offline**: a copy stays on this device (and is updated if the file changes), so it opens with no signal. Kept files say **· offline**. Settings shows the space they use and can remove them.

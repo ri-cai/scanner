@@ -99,12 +99,44 @@ body.reordering, body.reordering * { cursor: grabbing; }
 .file { position: relative; display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 4px 12px; padding: 14px 46px 14px 2px; border-bottom: 1px solid var(--line); }
 .fdel { position: absolute; top: 8px; right: 0; width: 42px; height: 42px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font-size: 20px; line-height: 1; }
 .fdel:active { background: var(--accent-soft); }
+.file { padding-right: 92px; }
+.fkeep { position: absolute; top: 8px; right: 44px; width: 42px; height: 42px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); display: grid; place-items: center; }
+.fkeep[aria-pressed="true"] { color: var(--accent); }
+.fkeep.busy { opacity: .45; animation: pulse 1s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .15; } }
+.fkeep:active { background: var(--accent-soft); }
+body.reading { overflow: hidden; }
+.reader { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; background: var(--bg); padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px); }
+.rbar { flex: none; display: flex; align-items: center; gap: 6px; min-height: 52px; padding: 4px 8px; border-bottom: 1px solid var(--line); background: var(--bg); }
+.rname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650; }
+.rpage { color: var(--muted); font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rbtn { min-width: 44px; min-height: 44px; border: 0; border-radius: 10px; background: transparent; color: var(--accent); font-size: 24px; font-weight: 600; display: grid; place-items: center; }
+.rbtn:active { background: var(--accent-soft); }
+.rbody { flex: 1; min-height: 0; overflow: auto; -webkit-overflow-scrolling: touch; padding: 10px 10px calc(24px + env(safe-area-inset-bottom, 0px)); outline: none; }
+.rpg { width: calc(100% * var(--rz, 1)); max-width: calc(900px * var(--rz, 1)); margin: 0 auto 10px; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.18); }
+.rpg canvas { display: block; width: 100%; height: 100%; }
+.rimg { display: block; width: calc(100% * var(--rz, 1)); max-width: none; margin: 0 auto; }
+.rtext { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 15px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .badge { grid-row: span 2; align-self: start; height: 46px; border-radius: 8px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; font-size: 12px; font-weight: 700; letter-spacing: .02em; }
 .fname { font-weight: 600; overflow-wrap: anywhere; }
 .fmeta { color: var(--muted); font-size: 14px; }
 .factions { grid-column: 2; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
 .factions .btn { min-height: 40px; padding: 0 14px; font-size: 15px; }
 .none { color: var(--muted); padding: 18px 0; }
+.sendline { display: flex; gap: 8px; }
+.sendline input { flex: 1; min-width: 0; min-height: 46px; padding: 0 14px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--surface, transparent); color: inherit; font: inherit; font-size: 16px; }
+.sendline input:focus { outline: none; border-color: var(--accent); }
+.nrow { position: relative; border-bottom: 1px solid var(--line); }
+.nmain { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 2px 10px; width: 100%; padding: 12px 46px 12px 2px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; }
+.nicon { grid-row: span 2; align-self: start; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; background: var(--accent-soft); color: var(--accent); }
+.ntext { font-weight: 600; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; white-space: pre-wrap; }
+.nrow .fdel { top: 6px; }
+.steps { border: 1px solid var(--line); border-radius: 12px; padding: 0 14px; }
+.steps summary { min-height: 46px; display: flex; align-items: center; font-weight: 650; cursor: pointer; }
+.steps ol { margin: 0 0 12px; padding-left: 20px; display: grid; gap: 8px; } .steps li { line-height: 1.4; } .steps p { margin: 0 0 8px; }
+.steps code, .group code { padding: 1px 5px; border-radius: 6px; background: var(--accent-soft); font-size: .9em; overflow-wrap: anywhere; }
+.linkish { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 650; text-decoration: underline; }
+.bookmarklet { display: inline-block; padding: 10px 16px; border-radius: 999px; background: var(--accent); color: #fff; font-weight: 700; text-decoration: none; cursor: grab; }
 .setup { max-width: 520px; display: grid; gap: 14px; }
 .setup p { margin: 0; color: var(--muted); }
 .panel { display: grid; gap: 12px; padding: 18px; border-radius: 14px; background: var(--surface); box-shadow: 0 0 0 1px var(--line); }
@@ -177,6 +209,8 @@ function toast(msg, ms = 2800, action) {
 }
 const MAX_FILE = 25 * 1024 * 1024;
 const FOLDER = 'files';
+const NOTES = 'notes';   // links and text, one small .txt file each
+const NOTE_CACHE = 'scan-notes-v1';
 
 /* ---------- GitHub connection ---------- */
 const GH_KEY = 'scan-github-v1';
@@ -186,6 +220,7 @@ const connected = () => !!(cfg && cfg.token && cfg.owner && cfg.repo);
 const saveCfg = () => { try { if (cfg) localStorage.setItem(GH_KEY, JSON.stringify(cfg)); else localStorage.removeItem(GH_KEY); } catch (e) { /* blocked */ } };
 const repoPath = () => '/repos/' + encodeURIComponent(cfg.owner) + '/' + encodeURIComponent(cfg.repo);
 const filePath = name => repoPath() + '/contents/' + FOLDER + '/' + encodeURIComponent(name);
+const notePath = name => repoPath() + '/contents/' + NOTES + '/' + encodeURIComponent(name);
 function gh(method, path, body, accept) {
   const headers = { Authorization: 'Bearer ' + cfg.token, Accept: accept || 'application/vnd.github+json' };
   if (body) headers['Content-Type'] = 'application/json';
@@ -210,7 +245,7 @@ function parseRepo(v) {
 function toB64(bytes) { let bin = ''; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(bin); }
 
 /* ---------- files on GitHub ---------- */
-const state = { files: [], loading: false, busy: '', pages: [], sources: {}, name: '', docLook: false, size: (() => { try { return localStorage.getItem('scan-size') || 'normal'; } catch (e) { return 'normal'; } })(), confirm: null, online: null };
+const state = { files: [], notes: [], noteDraft: '', loading: false, busy: '', pages: [], sources: {}, name: '', docLook: false, size: (() => { try { return localStorage.getItem('scan-size') || 'normal'; } catch (e) { return 'normal'; } })(), confirm: null, online: null };
 async function loadFiles() {
   if (!connected()) return;
   state.loading = true;
@@ -223,15 +258,118 @@ async function loadFiles() {
       state.files = [];
     } else if (!res.ok) throw await ghErr(res);
     else state.files = (await res.json()).filter(f => f.type === 'file').sort((a, b) => b.name.localeCompare(a.name));
-    if (state.online !== true) { state.online = true; toast('Connected', 1000); }
+    await loadNotes();
+    rememberList();
+    syncKept().then(() => render());
+    if (state.online !== true) { state.online = true; if (!state.quiet) toast('Connected', 1000); }
   } catch (e) {
     const was = state.online;
     state.online = false;
+    restoreList();
     if (e && [401, 403, 404].includes(e.status)) toast(errText(e));
     else if (was !== false) toast('Disconnected', 1000);
   }
   state.loading = false;
   render();
+}
+async function loadNotes() {
+  const res = await gh('GET', repoPath() + '/contents/' + NOTES);
+  if (res.status === 404) { state.notes = []; return; }
+  if (!res.ok) throw await ghErr(res);
+  const list = (await res.json()).filter(f => f.type === 'file').sort((a, b) => b.name.localeCompare(a.name)).slice(0, 40);
+  let cache = {}; try { cache = JSON.parse(localStorage.getItem(NOTE_CACHE) || '{}'); } catch (e) { cache = {}; }
+  const keep = {};
+  await Promise.all(list.map(async f => {
+    if (cache[f.sha] === undefined) { const r = await gh('GET', notePath(f.name), null, 'application/vnd.github.raw+json'); if (r.ok) cache[f.sha] = await r.text(); }
+    if (cache[f.sha] !== undefined) keep[f.sha] = cache[f.sha];
+  }));
+  try { localStorage.setItem(NOTE_CACHE, JSON.stringify(keep)); } catch (e) { /* full */ }
+  state.notes = list.filter(f => keep[f.sha] !== undefined).map(f => ({ name: f.name, sha: f.sha, text: keep[f.sha] }));
+}
+const noteStamp = (d = new Date()) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}-${String(d.getMilliseconds()).padStart(3, '0')}`;
+const isLink = t => /^https?:\/\/\S+$/i.test(String(t).trim());
+async function sendNote(text) {
+  const t = String(text || '').trim();
+  if (!t) return false;
+  const name = noteStamp() + '.txt';
+  const res = await gh('PUT', notePath(name), { message: 'Add note', content: toB64(new TextEncoder().encode(t)) });
+  if (!res.ok) throw await ghErr(res);
+  const sha = (await res.json()).content.sha;
+  state.notes = [{ name, sha, text: t }, ...state.notes.filter(n => n.name !== name)];
+  try { const c = JSON.parse(localStorage.getItem(NOTE_CACHE) || '{}'); c[sha] = t; localStorage.setItem(NOTE_CACHE, JSON.stringify(c)); } catch (e) { /* fine */ }
+  return true;
+}
+async function deleteNote(n) {
+  try { const r = await gh('DELETE', notePath(n.name), { message: 'Delete note', sha: n.sha }); if (!r.ok && r.status !== 404) throw await ghErr(r); } catch (e) { toast(errText(e)); return; }
+  state.notes = state.notes.filter(x => x.name !== n.name);
+  render();
+  toast('Deleted', 4000, { label: 'Undo', run: async () => {
+    try {
+      const res = await gh('PUT', notePath(n.name), { message: 'Restore note', content: toB64(new TextEncoder().encode(n.text)) });
+      if (!res.ok) throw await ghErr(res);
+      state.notes = [{ ...n, sha: (await res.json()).content.sha }, ...state.notes].sort((a, b) => b.name.localeCompare(a.name));
+      render();
+    } catch (e) { toast(errText(e)); }
+  } });
+}
+async function openNote(n) {
+  if (isLink(n.text)) { window.open(n.text.trim(), '_blank', 'noopener'); return; }
+  try { await navigator.clipboard.writeText(n.text); toast('Copied', 1200); } catch (e) { toast('Couldn’t copy. Press and hold the text instead.'); }
+}
+// Opened as https://…/scan/#send=… (from the bookmark button): send it, then close that little window.
+async function sendFromLink() {
+  const m = location.hash.match(/^#send=([\s\S]*)$/);
+  if (!m) return;
+  let text = m[1]; try { text = decodeURIComponent(m[1]); } catch (e) { /* use as is */ }
+  history.replaceState(null, '', location.pathname + location.search);
+  state.quiet = true;
+  render();
+  if (!connected()) return;
+  try { await sendNote(text); render(); toast('Sent', 1500); if (window.opener || window.name === 'scansend') setTimeout(() => window.close(), 1200); }
+  catch (e) { toast(errText(e)); }
+}
+/* ---------- offline copies ("Keep offline") and the last list seen ---------- */
+const KEPT = 'scanfiles-kept-v1';   // deliberately not 'scan-…', so the offline helper never clears it
+const KEPT_META = 'scan-kept-v1', LIST_KEY = 'scan-list-v1', POS_KEY = 'scan-pos-v1';
+const keptKey = name => 'https://kept.scan.invalid/' + encodeURIComponent(name);
+let keptMeta = (() => { try { return JSON.parse(localStorage.getItem(KEPT_META) || '{}'); } catch (e) { return {}; } })();
+const isKept = name => !!keptMeta[name];
+const saveKeptMeta = () => { try { localStorage.setItem(KEPT_META, JSON.stringify(keptMeta)); } catch (e) { /* full */ } };
+async function keptGet(name) {
+  if (!isKept(name) || !('caches' in window)) return null;
+  try { const r = await (await caches.open(KEPT)).match(keptKey(name)); return r ? new Uint8Array(await r.arrayBuffer()) : null; } catch (e) { return null; }
+}
+async function keptPut(f, bytes) {
+  await (await caches.open(KEPT)).put(keptKey(f.name), new Response(bytes, { headers: { 'content-type': mimeOf(f.name) } }));
+  keptMeta[f.name] = { sha: f.sha, size: bytes.length }; saveKeptMeta();
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* fine */ }
+}
+async function keptDel(name) { try { await (await caches.open(KEPT)).delete(keptKey(name)); } catch (e) { /* fine */ } delete keptMeta[name]; saveKeptMeta(); }
+async function fileBytes(f) {
+  const local = await keptGet(f.name);
+  if (local) return local;
+  const res = await gh('GET', filePath(f.name), null, 'application/vnd.github.raw+json');
+  if (!res.ok) throw await ghErr(res);
+  return new Uint8Array(await res.arrayBuffer());
+}
+async function toggleKeep(f) {
+  if (isKept(f.name)) { await keptDel(f.name); render(); toast('Removed from this device', 1400); return; }
+  if (state.online === false) { toast('Needs internet to keep it'); return; }
+  state.keeping = f.name; render();
+  try { await keptPut(f, await fileBytes(f)); toast('Kept offline', 1200); } catch (e) { toast(e && e.name === 'QuotaExceededError' ? 'There isn’t enough space on this device.' : errText(e)); }
+  state.keeping = ''; render();
+}
+// After each refresh: drop copies of deleted files and fetch new versions of changed ones.
+async function syncKept() {
+  for (const name of Object.keys(keptMeta)) {
+    const f = state.files.find(x => x.name === name);
+    if (!f) { await keptDel(name); continue; }
+    if (keptMeta[name].sha !== f.sha) { try { const r = await gh('GET', filePath(f.name), null, 'application/vnd.github.raw+json'); if (r.ok) await keptPut(f, new Uint8Array(await r.arrayBuffer())); } catch (e) { /* next time */ } }
+  }
+}
+function rememberList() { try { localStorage.setItem(LIST_KEY, JSON.stringify({ files: state.files.map(f => ({ name: f.name, sha: f.sha, size: f.size, type: 'file' })), notes: state.notes })); } catch (e) { /* full */ } }
+function restoreList() {
+  try { const d = JSON.parse(localStorage.getItem(LIST_KEY) || 'null'); if (d) { if (!state.files.length) state.files = d.files || []; if (!state.notes.length) state.notes = d.notes || []; } } catch (e) { /* none */ }
 }
 async function upload(name, bytes) {
   if (bytes.length > MAX_FILE) throw Object.assign(new Error('too big'), { status: 413 });
@@ -246,6 +384,7 @@ async function download(f) {
 async function removeFile(f) {
   const res = await gh('DELETE', filePath(f.name), { message: 'Delete ' + f.name, sha: f.sha });
   if (!res.ok && res.status !== 404) throw await ghErr(res);
+  if (isKept(f.name)) await keptDel(f.name);
 }
 // GitHub keeps old versions of everything; this starts the history again with just what's there now.
 async function eraseHistory() {
@@ -714,12 +853,19 @@ async function sendFiles(files) {
 }
 
 /* ---------- opening, saving and deleting ---------- */
+const readerKind = n => { const e = extOf(n).toLowerCase(); return e === 'pdf' ? 'pdf' : ['jpg', 'jpeg', 'png', 'gif', 'webp', 'heic'].includes(e) ? 'image' : ['txt', 'csv', 'md', 'json'].includes(e) ? 'text' : ''; };
 async function openFile(f) {
+  if (readerKind(f.name)) {
+    if (state.online === false && !isKept(f.name)) { toast('Needs internet. Keep it offline next time.'); return; }
+    try { toast('Opening…', 900); openReader(f, await fileBytes(f)); } catch (e) { toast(errText(e)); }
+    return;
+  }
+  if (state.online === false && !isKept(f.name)) { toast('Needs internet. Keep it offline next time.'); return; }
   // A computer opens it in a new tab; a phone gets the share sheet (preview, Save to Files, send).
   const win = !isTouch() ? window.open('', '_blank') : null;
   try {
     toast('Getting ' + displayName(f.name) + '…');
-    const file = await download(f);
+    const file = new File([await fileBytes(f)], displayName(f.name), { type: mimeOf(f.name) });
     if (isTouch() && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file] }).catch(() => {}); return; }
     const url = URL.createObjectURL(file);
     if (win) win.location.href = url; else window.open(url, '_blank');
@@ -727,9 +873,10 @@ async function openFile(f) {
   } catch (e) { if (win) win.close(); toast(errText(e)); }
 }
 async function saveFile(f) {
+  if (state.online === false && !isKept(f.name)) { toast('Needs internet. Keep it offline next time.'); return; }
   try {
     toast('Getting ' + displayName(f.name) + '…');
-    const file = await download(f);
+    const file = new File([await fileBytes(f)], displayName(f.name), { type: mimeOf(f.name) });
     if (isTouch() && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file] }).catch(() => {}); return; }
     const a = document.createElement('a'), url = URL.createObjectURL(file);
     a.href = url; a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
@@ -757,6 +904,94 @@ function clearNow() {
   state.pages = []; state.sources = {}; state.name = '';
   saveDraft(); render();
   toast('Cleared', 4000, { label: 'Undo', run: () => { state.pages = saved.pages; state.sources = saved.sources; state.name = saved.name; saveDraft(); render(); } });
+}
+async function sendTyped() {
+  const el = $('#notein'), t = (el ? el.value : state.noteDraft || '').trim();
+  if (!t) { if (el) el.focus(); return; }
+  try { await sendNote(t); state.noteDraft = ''; render(); toast('Sent', 1200); } catch (e) { toast(errText(e)); }
+}
+app.addEventListener('input', e => { if (e.target.id === 'notein') state.noteDraft = e.target.value; });
+app.addEventListener('keydown', e => { if (e.target.id === 'notein' && e.key === 'Enter') { e.preventDefault(); sendTyped(); } });
+/* ---------- the reader ---------- */
+const ZOOMS = [1, 1.5, 2, 3];
+const reader = { el: null, name: '', doc: null, zoom: 0, obs: null, url: '', timer: 0 };
+function readPos() { try { return JSON.parse(localStorage.getItem(POS_KEY) || '{}'); } catch (e) { return {}; } }
+function closeReader(fromHistory) {
+  if (!reader.el) return;
+  if (reader.obs) reader.obs.disconnect();
+  if (reader.doc) { try { reader.doc.destroy(); } catch (e) { /* fine */ } }
+  if (reader.url) URL.revokeObjectURL(reader.url);
+  reader.el.remove(); Object.assign(reader, { el: null, name: '', doc: null, obs: null, url: '' });
+  document.body.classList.remove('reading');
+  if (!fromHistory && history.state && history.state.reader) history.back();
+}
+window.addEventListener('popstate', () => { if (reader.el) closeReader(true); });
+async function openReader(f, bytes) {
+  closeReader(true);
+  const kind = readerKind(f.name), name = displayName(f.name);
+  const el = document.createElement('div');
+  el.className = 'reader'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', name);
+  el.innerHTML = `<div class="rbar"><button class="rbtn rclose" data-r="close" aria-label="Close">${BACK}</button><span class="rname">${esc(name)}</span><span class="rpage" aria-live="polite"></span>${kind === 'text' ? '' : '<button class="rbtn" data-r="out" aria-label="Zoom out">−</button><button class="rbtn" data-r="in" aria-label="Zoom in">+</button>'}</div><div class="rbody" tabindex="-1"></div>`;
+  document.body.appendChild(el); document.body.classList.add('reading');
+  Object.assign(reader, { el, name: f.name, zoom: 0 });
+  history.pushState({ reader: 1 }, '');
+  el.addEventListener('click', e => {
+    const b = e.target.closest('[data-r]'); if (!b) return;
+    if (b.dataset.r === 'close') closeReader();
+    else setZoom(reader.zoom + (b.dataset.r === 'in' ? 1 : -1));
+  });
+  el.addEventListener('keydown', e => { if (e.key === 'Escape') closeReader(); });
+  const body = el.querySelector('.rbody');
+  if (kind === 'text') { body.innerHTML = `<pre class="rtext">${esc(new TextDecoder().decode(bytes))}</pre>`; body.focus(); return; }
+  if (kind === 'image') {
+    reader.url = URL.createObjectURL(new Blob([bytes], { type: mimeOf(f.name) }));
+    body.innerHTML = `<img class="rimg" alt="${esc(name)}" src="${reader.url}">`;
+    setZoom(0); body.focus(); return;
+  }
+  let lib; try { lib = await loadPdfjs(); } catch (e) { closeReader(); toast(errText(e)); return; }
+  let doc; try { doc = await lib.getDocument({ data: bytes.slice() }).promise; } catch (e) { closeReader(); toast('That PDF couldn’t be opened.'); return; }
+  if (reader.el !== el) { doc.destroy(); return; }
+  reader.doc = doc;
+  const first = await doc.getPage(1), vp = first.getViewport({ scale: 1 });
+  body.innerHTML = Array.from({ length: doc.numPages }, (_, i) => `<div class="rpg" data-n="${i + 1}" style="aspect-ratio: ${vp.width} / ${vp.height}"><canvas></canvas></div>`).join('');
+  // Pages are drawn as they come near the screen, and drawn again sharper after zooming.
+  reader.obs = new IntersectionObserver(entries => { for (const en of entries) if (en.isIntersecting) drawPage(en.target); }, { root: body, rootMargin: '900px 0px' });
+  body.querySelectorAll('.rpg').forEach(p => reader.obs.observe(p));
+  body.addEventListener('scroll', () => { clearTimeout(reader.timer); reader.timer = setTimeout(notePage, 120); }, { passive: true });
+  setZoom(0, true);
+  const start = Math.min(doc.numPages, readPos()[f.name] || 1);
+  if (start > 1) requestAnimationFrame(() => { const p = body.querySelector(`.rpg[data-n="${start}"]`); if (p) body.scrollTop = p.offsetTop - 8; notePage(); });
+  else notePage();
+  body.focus();
+}
+async function drawPage(pg) {
+  const doc = reader.doc; if (!doc) return;
+  const width = Math.round(pg.clientWidth * Math.min(2.5, window.devicePixelRatio || 1));
+  if (+pg.dataset.drawn === width) return;
+  pg.dataset.drawn = width;
+  try {
+    const page = await doc.getPage(+pg.dataset.n), base = page.getViewport({ scale: 1 });
+    const scale = Math.min(width, 4096) / base.width, vp = page.getViewport({ scale });
+    const c = document.createElement('canvas'); c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
+    await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+    if (reader.doc !== doc) return;
+    const old = pg.querySelector('canvas'); if (old) old.replaceWith(c); else pg.appendChild(c);
+  } catch (e) { pg.dataset.drawn = ''; }
+}
+function setZoom(z, quiet) {
+  if (!reader.el) return;
+  reader.zoom = Math.max(0, Math.min(ZOOMS.length - 1, z));
+  const body = reader.el.querySelector('.rbody'), keep = body.scrollHeight ? body.scrollTop / body.scrollHeight : 0;
+  reader.el.style.setProperty('--rz', ZOOMS[reader.zoom]);
+  reader.el.querySelectorAll('[data-r="out"], [data-r="in"]').forEach(b => { b.disabled = b.dataset.r === 'out' ? reader.zoom === 0 : reader.zoom === ZOOMS.length - 1; });
+  if (!quiet) { body.scrollTop = keep * body.scrollHeight; if (reader.obs) body.querySelectorAll('.rpg').forEach(p => { reader.obs.unobserve(p); reader.obs.observe(p); }); }
+}
+function notePage() {
+  if (!reader.el || !reader.doc) return;
+  const body = reader.el.querySelector('.rbody'), top = body.scrollTop + body.clientHeight * 0.3;
+  let n = 1; for (const p of body.querySelectorAll('.rpg')) { if (p.offsetTop <= top) n = +p.dataset.n; else break; }
+  reader.el.querySelector('.rpage').textContent = `${n} / ${reader.doc.numPages}`;
+  const pos = readPos(); pos[reader.name] = n; try { localStorage.setItem(POS_KEY, JSON.stringify(pos)); } catch (e) { /* full */ }
 }
 function ask(title, message, confirmLabel, run, danger = true) { state.confirm = { title, message, confirmLabel, run, danger }; render(); }
 
@@ -798,14 +1033,30 @@ function newHtml() {
   </section>`;
 }
 function sendHtml() {
-  return `<section class="sendbox" aria-label="Send files"><h2>Send files</h2><button class="btn" data-act="anyfile">Send a file</button></section>`;
+  return `<section class="sendbox" aria-label="Send"><h2>Send</h2>
+    <div class="sendline"><input id="notein" type="text" placeholder="Link or text" autocomplete="off" autocapitalize="off" enterkeyhint="send" value="${esc(state.noteDraft || '')}"><button class="btn primary" data-act="sendnote">Send</button></div>
+    <button class="btn" data-act="anyfile">Send a file</button></section>`;
+}
+const KEEP_ICON = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>';
+const KEPT_ICON = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></svg>';
+const LINK_ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg>';
+const TEXT_ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 6h14M5 12h14M5 18h9"/></svg>';
+const noteWhen = name => whenOf(name.replace(/^(\d{4})(\d{2})(\d{2})-(\d{6}).*$/, '$1-$2-$3 $4 x'));
+function notesHtml() {
+  if (!state.notes.length) return '';
+  const rows = state.notes.map((n, i) => {
+    const link = isLink(n.text), shown = link ? n.text.trim().replace(/^https?:\/\/(www\.)?/i, '') : n.text;
+    return `<div class="nrow"><button class="nmain" data-act="nopen" data-i="${i}"><span class="nicon" aria-hidden="true">${link ? LINK_ICON : TEXT_ICON}</span><span class="ntext">${esc(shown)}</span><span class="fmeta">${esc(noteWhen(n.name) || '')}</span></button><button class="fdel" data-act="ndel" data-i="${i}" aria-label="Delete">✕</button></div>`;
+  }).join('');
+  return `<section aria-label="Links and text"><div class="files-head"><h2>Links and text</h2></div>${rows}</section>`;
 }
 function filesHtml() {
   const rows = state.files.map((f, i) => `<div class="file">
       <span class="badge" aria-hidden="true">${esc((extOf(f.name) || 'FILE').toUpperCase().slice(0, 4))}</span>
       <span class="fname">${esc(displayName(f.name))}</span>
-      <span class="fmeta">${esc(sizeOf(f.size))}${whenOf(f.name) ? ', sent ' + esc(whenOf(f.name)) : ''}</span>
+      <span class="fmeta">${esc(sizeOf(f.size))}${whenOf(f.name) ? ', sent ' + esc(whenOf(f.name)) : ''}${isKept(f.name) ? ' · offline' : ''}</span>
       <div class="factions"><button class="btn" data-act="open" data-i="${i}">Open</button><button class="btn" data-act="save" data-i="${i}">${isTouch() ? 'Save' : 'Download'}</button>${canAddToPdf(f.name) ? `<button class="btn" data-act="addfile" data-i="${i}">Add to PDF</button>` : ''}${/\.pdf$/i.test(f.name) && f.size > 300 * 1024 ? `<button class="btn" data-act="shrink" data-i="${i}">Shrink</button>` : ''}</div>
+      <button class="fkeep${state.keeping === f.name ? ' busy' : ''}" data-act="keep" data-i="${i}" aria-pressed="${isKept(f.name)}" aria-label="${isKept(f.name) ? 'Kept offline. Remove from this device' : 'Keep offline'}" title="${isKept(f.name) ? 'Kept offline' : 'Keep offline'}">${isKept(f.name) ? KEPT_ICON : KEEP_ICON}</button>
       <button class="fdel" data-act="fdel" data-i="${i}" aria-label="Delete ${esc(displayName(f.name))}">✕</button>
     </div>`).join('');
   return `<section aria-label="Files">
@@ -816,8 +1067,143 @@ function filesHtml() {
 }
 function settingsHtml() {
   return `<section class="group"><h2>Repository</h2><p class="value">${esc(cfg.owner + '/' + cfg.repo)}</p><button class="btn" data-act="reconnect">Change repository or token</button></section>
+    ${Object.keys(keptMeta).length ? `<section class="group"><h2>Offline</h2><p class="value">${Object.keys(keptMeta).length === 1 ? '1 file' : Object.keys(keptMeta).length + ' files'}, ${esc(sizeOf(Object.values(keptMeta).reduce((t, m) => t + (m.size || 0), 0)))}</p><button class="btn" data-act="unkeep-all">Remove offline copies</button></section>` : ''}
+    <section class="group"><h2>Shortcuts</h2><button class="btn" data-act="shortcuts">Phone and computer shortcuts</button></section>
+    <section class="group"><h2>Apps</h2><a class="btn" href="update.html" style="display:grid;place-items:center;text-decoration:none;color:inherit">Update your apps</a></section>
     <section class="group"><h2>Storage</h2><p class="note">Removes old copies of deleted files from GitHub for good.</p><button class="btn" data-act="erase">Erase deleted files from the history</button></section>
     <section class="group"><button class="btn danger" data-act="disconnect">Disconnect this device</button></section>`;
+}
+function shortcutsHtml() {
+  const api = `https://api.github.com/repos/${cfg.owner}/${cfg.repo}/contents/`;
+  const base = location.origin + location.pathname;
+  const mark = `javascript:(function(){var s=String(window.getSelection()).trim();window.open('${base}#send='+encodeURIComponent(s||location.href),'scansend','width=420,height=300');})();`;
+  const code = t => `<code>${esc(t)}</code>`;
+  return `<section class="group"><h2>iPhone</h2>
+      <p class="note">Make these in the Shortcuts app. Each one uses your token: <button class="linkish" data-act="copytoken">copy token</button>.</p>
+      <details class="steps"><summary>Send to PC</summary><p class="note">For photos and files, from the Share button.</p><ol>
+        <li>New shortcut. In its settings (ⓘ), turn on <b>Show in Share Sheet</b> and choose Images and Files.</li>
+        <li><b>Format Date</b>: Current Date, Custom, ${code('yyyy-MM-dd HHmmss')}.</li>
+        <li><b>Repeat with Each</b> item in Shortcut Input. Inside the repeat:</li>
+        <li><b>Get Type</b> of Repeat Item, then <b>If</b> Type is ${code('Image')}: <b>Convert Image</b> Repeat Item to JPEG. Otherwise: <b>Get Variable</b> Repeat Item. End If.</li>
+        <li><b>Set Variable</b> File to If Result, then <b>Base64 Encode</b> File, with Line Breaks set to None.</li>
+        <li><b>Text</b>: Formatted Date, a space, File’s Name, a full stop, File’s File Extension. Then <b>URL Encode</b> that Text.</li>
+        <li><b>Get Contents of URL</b>: ${code(api + 'files/')} followed by URL Encoded Text. Method PUT. Header ${code('Authorization')} = ${code('Bearer ')}+ your token. Request Body JSON: ${code('message')} = ${code('Add')}, ${code('content')} = Base64 Encoded.</li>
+        <li>After End Repeat: <b>Show Notification</b> ${code('Sent')}.</li></ol></details>
+      <details class="steps"><summary>Send link to PC</summary><p class="note">For links and text, from the Share button. Run it from your Home Screen to send what you’ve copied.</p><ol>
+        <li>New shortcut. Turn on <b>Show in Share Sheet</b> and choose URLs and Text. Where it says “If there’s no input”, choose <b>Get Clipboard</b>.</li>
+        <li><b>Format Date</b>: Current Date, Custom, ${code('yyyyMMdd-HHmmss')}.</li>
+        <li><b>Base64 Encode</b> Shortcut Input, with Line Breaks set to None.</li>
+        <li><b>Get Contents of URL</b>: ${code(api + 'notes/')} followed by Formatted Date and ${code('.txt')}. Method PUT. Header ${code('Authorization')} = ${code('Bearer ')}+ your token. Request Body JSON: ${code('message')} = ${code('Add')}, ${code('content')} = Base64 Encoded.</li>
+        <li><b>Show Notification</b> ${code('Sent')}.</li></ol></details>
+      <details class="steps"><summary>From PC</summary><p class="note">Opens the latest link from your computer, or copies the latest text.</p><ol>
+        <li>New shortcut. <b>Get Contents of URL</b>: ${code(api + 'notes')}, with header ${code('Authorization')} = ${code('Bearer ')}+ your token.</li>
+        <li><b>Get Item from List</b>: Last Item. Then <b>Get Dictionary Value</b> for ${code('path')}.</li>
+        <li><b>Get Contents of URL</b>: ${code(api)} followed by Dictionary Value. Headers ${code('Authorization')} = ${code('Bearer ')}+ your token, and ${code('Accept')} = ${code('application/vnd.github.raw+json')}.</li>
+        <li><b>If</b> Contents of URL begins with ${code('http')}: <b>Open URLs</b>. Otherwise: <b>Copy to Clipboard</b>, then <b>Show Notification</b> ${code('Copied')}.</li></ol></details>
+    </section>
+    <section class="group"><h2>Computer</h2>
+      <p class="note">Drag this to your bookmarks bar. Click it on any page to send that page, or the text you’ve highlighted, to your phone.</p>
+      <p><a class="bookmarklet" href="${esc(mark)}" data-act="bookmarklet">Send to phone</a></p>
+      <p class="note">On Windows, run this once. Right-click any file and choose <b>Send to › Phone</b>. Two desktop shortcuts are added too: <b>Send clipboard to phone</b> (Ctrl+Alt+P) and <b>From phone</b> (Ctrl+Alt+O), which opens or copies the latest link or text from your phone, or downloads its latest file.</p>
+      <button class="btn" data-act="wininstall">Download the Windows installer</button>
+    </section>`;
+}
+function windowsInstaller() {
+  const head = `$ErrorActionPreference = 'Stop'
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+$Owner = '${cfg.owner}'; $Repo = '${cfg.repo}'; $Token = '${cfg.token}'
+$Api = if ($env:SCAN_API) { $env:SCAN_API } else { 'https://api.github.com' }
+$Headers = @{ Authorization = "Bearer $Token"; Accept = 'application/vnd.github+json' }
+function RepoUrl([string]$path) { "$Api/repos/$Owner/$Repo/contents/$path" }
+function Say([string]$msg) {
+  if ($env:SCAN_TEST) { Write-Output "SAY $msg"; return }
+  try {
+    Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+    $n = New-Object System.Windows.Forms.NotifyIcon
+    $n.Icon = ('System.Drawing.SystemIcons' -as [type])::Information; $n.Visible = $true
+    $n.ShowBalloonTip(3000, 'Scan', $msg, 'Info'); Start-Sleep -Seconds 4; $n.Dispose()
+  } catch { }
+}
+function Put([string]$path, [byte[]]$bytes) {
+  $body = @{ message = 'Add from PC'; content = [Convert]::ToBase64String($bytes) } | ConvertTo-Json
+  Invoke-RestMethod -Method Put -Uri (RepoUrl $path) -Headers $Headers -Body $body -ContentType 'application/json' | Out-Null
+}
+`;
+  const send = `param([Parameter(ValueFromRemainingArguments = $true)][string[]]$Paths)
+${head}
+try {
+  $files = @($Paths | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Leaf) })
+  if ($files.Count -gt 0) {
+    $stamp = Get-Date -Format 'yyyy-MM-dd HHmmss'
+    foreach ($p in $files) { Put ('files/' + [Uri]::EscapeDataString("$stamp " + [IO.Path]::GetFileName($p))) ([IO.File]::ReadAllBytes($p)) }
+    if ($files.Count -eq 1) { Say 'Sent to your phone' } else { Say "Sent $($files.Count) files to your phone" }
+  } else {
+    $text = if ($env:SCAN_TEXT) { $env:SCAN_TEXT } else { Get-Clipboard -Raw }
+    if (-not $text -or -not $text.Trim()) { Say 'There is nothing on the clipboard'; exit }
+    Put ('notes/' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff') + '.txt') ([Text.Encoding]::UTF8.GetBytes($text.Trim()))
+    Say 'Sent to your phone'
+  }
+} catch { Say ('Could not send: ' + $_.Exception.Message) }
+`;
+  const from = `${head}
+function List([string]$folder) { try { $r = Invoke-RestMethod -Uri (RepoUrl $folder) -Headers $Headers; @($r | Where-Object { $_.type -eq 'file' }) } catch { @() } }
+function Key([string]$name) {
+  if ($name -match '^(\\d{4})-(\\d{2})-(\\d{2}) (\\d{6})') { return $matches[1] + $matches[2] + $matches[3] + $matches[4] }
+  if ($name -match '^(\\d{8})-(\\d{6})') { return $matches[1] + $matches[2] }
+  return ''
+}
+try {
+  $n = List 'notes' | Sort-Object { Key $_.name }, name | Select-Object -Last 1
+  $f = List 'files' | Sort-Object { Key $_.name }, name | Select-Object -Last 1
+  if (-not $n -and -not $f) { Say 'Nothing from your phone yet'; exit }
+  $raw = $Headers.Clone(); $raw.Accept = 'application/vnd.github.raw+json'
+  if ($n -and (-not $f -or (Key $n.name) -ge (Key $f.name))) {
+    $tmp = [IO.Path]::GetTempFileName()
+    Invoke-WebRequest -Uri (RepoUrl ('notes/' + [Uri]::EscapeDataString($n.name))) -Headers $raw -OutFile $tmp -UseBasicParsing
+    $text = [Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes($tmp)).Trim(); Remove-Item -LiteralPath $tmp
+    if ($text -match '^https?://\\S+$') { if ($env:SCAN_TEST) { Write-Output "OPEN $text" } else { Start-Process $text } }
+    else { if ($env:SCAN_TEST) { Write-Output "COPY $text" } else { Set-Clipboard -Value $text }; Say 'Copied to your clipboard' }
+  } else {
+    $name = $f.name -replace '^\\d{4}-\\d{2}-\\d{2} \\d{6} ', ''
+    $dir = if ($env:SCAN_DOWNLOADS) { $env:SCAN_DOWNLOADS } else { Join-Path $env:USERPROFILE 'Downloads' }
+    $out = Join-Path $dir $name; $i = 2
+    while (Test-Path -LiteralPath $out) { $out = Join-Path $dir ([IO.Path]::GetFileNameWithoutExtension($name) + " ($i)" + [IO.Path]::GetExtension($name)); $i++ }
+    Invoke-WebRequest -Uri (RepoUrl ('files/' + [Uri]::EscapeDataString($f.name))) -Headers $raw -OutFile $out -UseBasicParsing
+    if ($env:SCAN_TEST) { Write-Output "FILE $out" } else { Start-Process -FilePath $out }
+  }
+} catch { Say ('Could not get it: ' + $_.Exception.Message) }
+`;
+  const install = `$ErrorActionPreference = 'Stop'
+$dir = Join-Path $env:USERPROFILE 'ScanShortcuts'
+New-Item -ItemType Directory -Force -Path $dir | Out-Null
+$sendScript = @'
+${send}'@
+$fromScript = @'
+${from}'@
+Set-Content -LiteralPath (Join-Path $dir 'SendToPhone.ps1') -Value $sendScript -Encoding UTF8
+Set-Content -LiteralPath (Join-Path $dir 'FromPhone.ps1') -Value $fromScript -Encoding UTF8
+if ($env:SCAN_TEST) { Write-Output "INSTALLED $dir"; exit }
+$ps = Join-Path $env:SystemRoot 'System32\\WindowsPowerShell\\v1.0\\powershell.exe'
+$ws = New-Object -ComObject WScript.Shell
+function Link([string]$path, [string]$script, [string]$hotkey) {
+  $l = $ws.CreateShortcut($path); $l.TargetPath = $ps
+  $l.Arguments = '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + $script + '"'
+  $l.WindowStyle = 7; $l.IconLocation = "$env:SystemRoot\\System32\\shell32.dll,43"
+  if ($hotkey) { $l.Hotkey = $hotkey }
+  $l.Save()
+}
+Link (Join-Path ([Environment]::GetFolderPath('SendTo')) 'Phone.lnk') (Join-Path $dir 'SendToPhone.ps1') ''
+$desk = [Environment]::GetFolderPath('Desktop')
+Link (Join-Path $desk 'Send clipboard to phone.lnk') (Join-Path $dir 'SendToPhone.ps1') 'CTRL+ALT+P'
+Link (Join-Path $desk 'From phone.lnk') (Join-Path $dir 'FromPhone.ps1') 'CTRL+ALT+O'
+Write-Host ''
+Write-Host 'Done. Right-click any file and choose Send to > Phone.'
+Write-Host 'Ctrl+Alt+P sends your clipboard; Ctrl+Alt+O gets the latest from your phone.'
+Write-Host ''
+Read-Host 'Press Enter to close'
+`;
+  const cmd = `@echo off\r\nset "SCAN_SELF=%~f0"\r\npowershell -NoProfile -ExecutionPolicy Bypass -Command "$s = Get-Content -LiteralPath $env:SCAN_SELF -Raw; $m = '#' + 'PS' + '#'; iex ($s.Substring($s.IndexOf($m) + $m.Length))"\r\nexit /b\r\n#PS#\r\n` + install.replace(/\r?\n/g, '\r\n');
+  return cmd;
 }
 function confirmHtml() {
   const c = state.confirm;
@@ -827,7 +1213,7 @@ function confirmHtml() {
 /* ---------- pages: the main screen, Settings, and changing the repository ---------- */
 const BACK = '<svg width="11" height="19" viewBox="0 0 11 19" aria-hidden="true"><path d="M9.5 2 2 9.5 9.5 17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 let navDepth = 0;
-const page = () => (location.hash === '#settings' || location.hash === '#connect' ? location.hash.slice(1) : 'home');
+const page = () => (['#settings', '#connect', '#shortcuts'].includes(location.hash) ? location.hash.slice(1) : 'home');
 function openPage(name) { navDepth++; location.hash = '#' + name; }
 function goBack() {
   if (navDepth > 0) { navDepth--; history.back(); }
@@ -839,14 +1225,21 @@ function goHome() {
 }
 const subpage = (title, backTo, body) => `<header class="bar"><button class="back" data-act="back">${BACK}<span>${esc(backTo)}</span></button></header><h1 class="page-title">${esc(title)}</h1>${body}`;
 function render() {
+  const typing = document.activeElement && document.activeElement.id === 'notein' ? [document.activeElement.selectionStart, document.activeElement.selectionEnd] : null;
+  renderPage();
+  if (typing) { const el = $('#notein'); if (el) { el.focus(); try { el.setSelectionRange(typing[0], typing[1]); } catch (e) { /* fine */ } } }
+}
+function renderPage() {
   const pg = connected() ? page() : 'home';
   if (pg === 'settings') app.innerHTML = subpage('Settings', 'Scan', settingsHtml()) + confirmHtml();
   else if (pg === 'connect') app.innerHTML = subpage('Change repository', 'Settings', setupHtml(false)) + confirmHtml();
+  else if (pg === 'shortcuts') app.innerHTML = subpage('Shortcuts', 'Settings', shortcutsHtml());
   else app.innerHTML = `<header class="top"><h1>Scan</h1>${connected() ? '<button class="icon-btn" data-act="settings">Settings</button>' : ''}</header>
-    ${connected() ? `<div class="layout">${newHtml()}<div>${sendHtml()}${filesHtml()}</div></div>` : setupHtml(true)}
+    ${connected() ? `<div class="layout">${newHtml()}<div>${sendHtml()}${notesHtml()}${filesHtml()}</div></div>` : setupHtml(true)}
     ${confirmHtml()}`;
 }
 window.addEventListener('hashchange', () => {
+  if (location.hash.startsWith('#send=')) { sendFromLink(); return; }
   if (page() === 'home') navDepth = 0; else if (page() === 'settings' && navDepth > 1) navDepth = 1;
   render();
   window.scrollTo(0, 0);
@@ -938,6 +1331,15 @@ app.addEventListener('click', async e => {
   else if (act === 'remove') { URL.revokeObjectURL(state.pages[i].url); state.pages.splice(i, 1); saveDraft(); render(); }
   else if (act === 'clear-pages') clearNow();
   else if (act === 'fdel' && f) deleteNow(f);
+  else if (act === 'keep' && f) toggleKeep(f);
+  else if (act === 'unkeep-all') ask('Remove offline copies?', 'They stay on GitHub; only this device’s copies go.', 'Remove', async () => { for (const n of Object.keys(keptMeta)) await keptDel(n); render(); toast('Removed'); });
+  else if (act === 'nopen' && state.notes[i]) openNote(state.notes[i]);
+  else if (act === 'ndel' && state.notes[i]) deleteNote(state.notes[i]);
+  else if (act === 'sendnote') sendTyped();
+  else if (act === 'shortcuts') openPage('shortcuts');
+  else if (act === 'copytoken') { try { await navigator.clipboard.writeText(cfg.token); toast('Token copied', 1200); } catch (er) { toast('Couldn’t copy the token'); } }
+  else if (act === 'bookmarklet') { e.preventDefault(); toast('Drag it to your bookmarks bar'); }
+  else if (act === 'wininstall') { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([windowsInstaller()], { type: 'application/octet-stream' })); a.download = 'Install Scan shortcuts.cmd'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
   else if (act === 'refresh') loadFiles();
   else if (act === 'open' && f) openFile(f);
   else if (act === 'save' && f) saveFile(f);
@@ -1002,6 +1404,7 @@ document.addEventListener('drop', e => {
 
 window.__scan = { state, crop };   // lets the tests look inside
 render();
+if (location.hash.startsWith('#send=')) sendFromLink();
 loadDraft().then(() => { render(); loadFiles(); });
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
   window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => { /* works online without it */ }); });

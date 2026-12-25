@@ -1,8 +1,8 @@
 // Keeps Scan working offline. App files are checked for updates every time you open it online;
 // fonts and the math renderer are kept after their first download. Sync traffic always goes straight to GitHub.
-const CACHE = 'scan-v1';
+const CACHE = 'scan-v2';
 const OWN = /^scan-/;
-const SHELL = ['./', './index.html', './manifest.webmanifest', './apple-touch-icon.png', './icon-192.png', './icon-512.png'];
+const SHELL = ['./', './index.html', './manifest.webmanifest', './apple-touch-icon.png', './icon-192.png', './icon-512.png', './pdf.min.mjs', './pdf.worker.min.mjs'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
