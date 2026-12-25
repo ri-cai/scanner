@@ -134,6 +134,7 @@ body.reading { overflow: hidden; }
 .steps { border: 1px solid var(--line); border-radius: 12px; padding: 0 14px; }
 .steps summary { min-height: 46px; display: flex; align-items: center; font-weight: 650; cursor: pointer; }
 .steps ol { margin: 0 0 12px; padding-left: 20px; display: grid; gap: 8px; } .steps li { line-height: 1.4; } .steps p { margin: 0 0 8px; }
+.steps.plain { margin: 0; padding-left: 22px; display: grid; gap: 8px; line-height: 1.45; }
 .steps code, .group code { padding: 1px 5px; border-radius: 6px; background: var(--accent-soft); font-size: .9em; overflow-wrap: anywhere; }
 .linkish { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 650; text-decoration: underline; }
 .bookmarklet { display: inline-block; padding: 10px 16px; border-radius: 999px; background: var(--accent); color: #fff; font-weight: 700; text-decoration: none; cursor: grab; }
@@ -229,6 +230,7 @@ function gh(method, path, body, accept) {
 async function ghErr(res) { let m = ''; try { m = (await res.json()).message || ''; } catch (e) { /* none */ } const e = new Error(m); e.status = res.status; return e; }
 function errText(e) {
   if (e && e.message === 'lib') return 'The PDF tools didn’t load. Check your connection and try again.';
+  if (e && e.message === 'issues') return 'To send links and text, your token needs Issues access. See Settings › Shortcuts.';
   const s = e && e.status;
   if (s === 401) return 'GitHub didn’t accept the token. Make a new one and connect again.';
   if (s === 403) return /rate limit/i.test(e.message || '') ? 'GitHub is pausing requests for a moment. Try again shortly.' : 'The token can’t change that repository. Give it Contents: Read and write.';
@@ -272,45 +274,57 @@ async function loadFiles() {
   state.loading = false;
   render();
 }
-async function loadNotes() {
-  const res = await gh('GET', repoPath() + '/contents/' + NOTES);
-  if (res.status === 404) { state.notes = []; return; }
-  if (!res.ok) throw await ghErr(res);
-  const list = (await res.json()).filter(f => f.type === 'file').sort((a, b) => b.name.localeCompare(a.name)).slice(0, 40);
-  let cache = {}; try { cache = JSON.parse(localStorage.getItem(NOTE_CACHE) || '{}'); } catch (e) { cache = {}; }
-  const keep = {};
-  await Promise.all(list.map(async f => {
-    if (cache[f.sha] === undefined) { const r = await gh('GET', notePath(f.name), null, 'application/vnd.github.raw+json'); if (r.ok) cache[f.sha] = await r.text(); }
-    if (cache[f.sha] !== undefined) keep[f.sha] = cache[f.sha];
-  }));
-  try { localStorage.setItem(NOTE_CACHE, JSON.stringify(keep)); } catch (e) { /* full */ }
-  state.notes = list.filter(f => keep[f.sha] !== undefined).map(f => ({ name: f.name, sha: f.sha, text: keep[f.sha] }));
+// Links and text live in a private issue called "Scan inbox" in the files repository, one comment each.
+// (Older notes saved as small files in notes/ still show.)
+const INBOX_TITLE = 'Scan inbox';
+function issuesErr(e) { if (e && (e.status === 403 || e.status === 404 || e.status === 410)) { const x = new Error('issues'); x.status = e.status; return x; } return e; }
+async function inboxNumber(create) {
+  if (cfg.inbox) return cfg.inbox;
+  const res = await gh('GET', repoPath() + '/issues?state=all&per_page=100');
+  if (!res.ok) throw issuesErr(await ghErr(res));
+  const hit = (await res.json()).find(i => i.title === INBOX_TITLE && !i.pull_request);
+  if (hit) { cfg.inbox = hit.number; saveCfg(); return hit.number; }
+  if (!create) return 0;
+  const c = await gh('POST', repoPath() + '/issues', { title: INBOX_TITLE, body: 'Links and text sent with Scan. Keep this open.' });
+  if (!c.ok) throw issuesErr(await ghErr(c));
+  cfg.inbox = (await c.json()).number; saveCfg(); return cfg.inbox;
 }
-const noteStamp = (d = new Date()) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}-${String(d.getMilliseconds()).padStart(3, '0')}`;
+async function loadNotes() {
+  const out = [];
+  const res = await gh('GET', repoPath() + '/issues/comments?sort=created&direction=desc&per_page=40');
+  if (res.ok) { for (const c of await res.json()) if (!cfg.inbox || String(c.issue_url || '').endsWith('/issues/' + cfg.inbox)) out.push({ id: c.id, text: c.body || '', at: Date.parse(c.created_at) || 0, kind: 'c' }); state.noteAccess = true; }
+  else if ([403, 404, 410].includes(res.status)) state.noteAccess = false;
+  else throw await ghErr(res);
+  const r2 = await gh('GET', repoPath() + '/contents/' + NOTES);
+  if (r2.ok) {
+    const list = (await r2.json()).filter(f => f.type === 'file').sort((a, b) => b.name.localeCompare(a.name)).slice(0, 40);
+    let cache = {}; try { cache = JSON.parse(localStorage.getItem(NOTE_CACHE) || '{}'); } catch (e) { cache = {}; }
+    await Promise.all(list.map(async f => { if (cache[f.sha] === undefined) { const r = await gh('GET', notePath(f.name), null, 'application/vnd.github.raw+json'); if (r.ok) cache[f.sha] = await r.text(); } }));
+    try { localStorage.setItem(NOTE_CACHE, JSON.stringify(cache)); } catch (e) { /* full */ }
+    for (const f of list) if (cache[f.sha] !== undefined) { const m = f.name.match(/^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})/); out.push({ name: f.name, sha: f.sha, text: cache[f.sha], at: m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime() : 0, kind: 'f' }); }
+  } else if (r2.status !== 404) throw await ghErr(r2);
+  state.notes = out.sort((a, b) => b.at - a.at).slice(0, 40);
+}
 const isLink = t => /^https?:\/\/\S+$/i.test(String(t).trim());
 async function sendNote(text) {
   const t = String(text || '').trim();
   if (!t) return false;
-  const name = noteStamp() + '.txt';
-  const res = await gh('PUT', notePath(name), { message: 'Add note', content: toB64(new TextEncoder().encode(t)) });
-  if (!res.ok) throw await ghErr(res);
-  const sha = (await res.json()).content.sha;
-  state.notes = [{ name, sha, text: t }, ...state.notes.filter(n => n.name !== name)];
-  try { const c = JSON.parse(localStorage.getItem(NOTE_CACHE) || '{}'); c[sha] = t; localStorage.setItem(NOTE_CACHE, JSON.stringify(c)); } catch (e) { /* fine */ }
+  const n = await inboxNumber(true);
+  const res = await gh('POST', repoPath() + '/issues/' + n + '/comments', { body: t });
+  if (!res.ok) { const e = await ghErr(res); if (e.status === 404 || e.status === 410) { cfg.inbox = 0; saveCfg(); } throw issuesErr(e); }
+  const c = await res.json();
+  state.notes = [{ id: c.id, text: t, at: Date.parse(c.created_at) || Date.now(), kind: 'c' }, ...state.notes];
+  state.noteAccess = true;
   return true;
 }
 async function deleteNote(n) {
-  try { const r = await gh('DELETE', notePath(n.name), { message: 'Delete note', sha: n.sha }); if (!r.ok && r.status !== 404) throw await ghErr(r); } catch (e) { toast(errText(e)); return; }
-  state.notes = state.notes.filter(x => x.name !== n.name);
+  try {
+    const r = n.kind === 'c' ? await gh('DELETE', repoPath() + '/issues/comments/' + n.id) : await gh('DELETE', notePath(n.name), { message: 'Delete note', sha: n.sha });
+    if (!r.ok && r.status !== 404) throw await ghErr(r);
+  } catch (e) { toast(errText(e)); return; }
+  state.notes = state.notes.filter(x => x !== n);
   render();
-  toast('Deleted', 4000, { label: 'Undo', run: async () => {
-    try {
-      const res = await gh('PUT', notePath(n.name), { message: 'Restore note', content: toB64(new TextEncoder().encode(n.text)) });
-      if (!res.ok) throw await ghErr(res);
-      state.notes = [{ ...n, sha: (await res.json()).content.sha }, ...state.notes].sort((a, b) => b.name.localeCompare(a.name));
-      render();
-    } catch (e) { toast(errText(e)); }
-  } });
+  toast('Deleted', 4000, { label: 'Undo', run: async () => { try { await sendNote(n.text); state.notes.sort((a, b) => b.at - a.at); render(); } catch (e) { toast(errText(e)); } } });
 }
 async function openNote(n) {
   if (isLink(n.text)) { window.open(n.text.trim(), '_blank', 'noopener'); return; }
@@ -905,6 +919,11 @@ function clearNow() {
   saveDraft(); render();
   toast('Cleared', 4000, { label: 'Undo', run: () => { state.pages = saved.pages; state.sources = saved.sources; state.name = saved.name; saveDraft(); render(); } });
 }
+async function setupInbox(force) {
+  if (cfg.inbox && !force) return;
+  try { await inboxNumber(true); state.inboxErr = ''; } catch (e) { state.inboxErr = e.message === 'issues' ? 'issues' : errText(e); }
+  if (page() === 'shortcuts') render();
+}
 async function sendTyped() {
   const el = $('#notein'), t = (el ? el.value : state.noteDraft || '').trim();
   if (!t) { if (el) el.focus(); return; }
@@ -1041,12 +1060,12 @@ const KEEP_ICON = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" s
 const KEPT_ICON = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></svg>';
 const LINK_ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg>';
 const TEXT_ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 6h14M5 12h14M5 18h9"/></svg>';
-const noteWhen = name => whenOf(name.replace(/^(\d{4})(\d{2})(\d{2})-(\d{6}).*$/, '$1-$2-$3 $4 x'));
+const noteWhen = n => (n.at ? whenOf(stamp(new Date(n.at)) + ' x') : '');
 function notesHtml() {
   if (!state.notes.length) return '';
   const rows = state.notes.map((n, i) => {
     const link = isLink(n.text), shown = link ? n.text.trim().replace(/^https?:\/\/(www\.)?/i, '') : n.text;
-    return `<div class="nrow"><button class="nmain" data-act="nopen" data-i="${i}"><span class="nicon" aria-hidden="true">${link ? LINK_ICON : TEXT_ICON}</span><span class="ntext">${esc(shown)}</span><span class="fmeta">${esc(noteWhen(n.name) || '')}</span></button><button class="fdel" data-act="ndel" data-i="${i}" aria-label="Delete">✕</button></div>`;
+    return `<div class="nrow"><button class="nmain" data-act="nopen" data-i="${i}"><span class="nicon" aria-hidden="true">${link ? LINK_ICON : TEXT_ICON}</span><span class="ntext">${esc(shown)}</span><span class="fmeta">${esc(noteWhen(n) || '')}</span></button><button class="fdel" data-act="ndel" data-i="${i}" aria-label="Delete">✕</button></div>`;
   }).join('');
   return `<section aria-label="Links and text"><div class="files-head"><h2>Links and text</h2></div>${rows}</section>`;
 }
@@ -1074,44 +1093,53 @@ function settingsHtml() {
     <section class="group"><button class="btn danger" data-act="disconnect">Disconnect this device</button></section>`;
 }
 function shortcutsHtml() {
-  const api = `https://api.github.com/repos/${cfg.owner}/${cfg.repo}/contents/`;
-  const base = location.origin + location.pathname;
+  const base = location.origin + location.pathname, n = cfg.inbox;
   const mark = `javascript:(function(){var s=String(window.getSelection()).trim();window.open('${base}#send='+encodeURIComponent(s||location.href),'scansend','width=420,height=300');})();`;
-  const code = t => `<code>${esc(t)}</code>`;
-  return `<section class="group"><h2>iPhone</h2>
-      <p class="note">Make these in the Shortcuts app. Each one uses your token: <button class="linkish" data-act="copytoken">copy token</button>.</p>
-      <details class="steps"><summary>Send to PC</summary><p class="note">For photos and files, from the Share button.</p><ol>
-        <li>New shortcut. In its settings (ⓘ), turn on <b>Show in Share Sheet</b> and choose Images and Files.</li>
-        <li><b>Format Date</b>: Current Date, Custom, ${code('yyyy-MM-dd HHmmss')}.</li>
-        <li><b>Repeat with Each</b> item in Shortcut Input. Inside the repeat:</li>
-        <li><b>Get Type</b> of Repeat Item, then <b>If</b> Type is ${code('Image')}: <b>Convert Image</b> Repeat Item to JPEG. Otherwise: <b>Get Variable</b> Repeat Item. End If.</li>
-        <li><b>Set Variable</b> File to If Result, then <b>Base64 Encode</b> File, with Line Breaks set to None.</li>
-        <li><b>Text</b>: Formatted Date, a space, File’s Name, a full stop, File’s File Extension. Then <b>URL Encode</b> that Text.</li>
-        <li><b>Get Contents of URL</b>: ${code(api + 'files/')} followed by URL Encoded Text. Method PUT. Header ${code('Authorization')} = ${code('Bearer ')}+ your token. Request Body JSON: ${code('message')} = ${code('Add')}, ${code('content')} = Base64 Encoded.</li>
-        <li>After End Repeat: <b>Show Notification</b> ${code('Sent')}.</li></ol></details>
-      <details class="steps"><summary>Send link to PC</summary><p class="note">For links and text, from the Share button. Run it from your Home Screen to send what you’ve copied.</p><ol>
-        <li>New shortcut. Turn on <b>Show in Share Sheet</b> and choose URLs and Text. Where it says “If there’s no input”, choose <b>Get Clipboard</b>.</li>
-        <li><b>Format Date</b>: Current Date, Custom, ${code('yyyyMMdd-HHmmss')}.</li>
-        <li><b>Base64 Encode</b> Shortcut Input, with Line Breaks set to None.</li>
-        <li><b>Get Contents of URL</b>: ${code(api + 'notes/')} followed by Formatted Date and ${code('.txt')}. Method PUT. Header ${code('Authorization')} = ${code('Bearer ')}+ your token. Request Body JSON: ${code('message')} = ${code('Add')}, ${code('content')} = Base64 Encoded.</li>
-        <li><b>Show Notification</b> ${code('Sent')}.</li></ol></details>
-      <details class="steps"><summary>From PC</summary><p class="note">Opens the latest link from your computer, or copies the latest text.</p><ol>
-        <li>New shortcut. <b>Get Contents of URL</b>: ${code(api + 'notes')}, with header ${code('Authorization')} = ${code('Bearer ')}+ your token.</li>
-        <li><b>Get Item from List</b>: Last Item. Then <b>Get Dictionary Value</b> for ${code('path')}.</li>
-        <li><b>Get Contents of URL</b>: ${code(api)} followed by Dictionary Value. Headers ${code('Authorization')} = ${code('Bearer ')}+ your token, and ${code('Accept')} = ${code('application/vnd.github.raw+json')}.</li>
-        <li><b>If</b> Contents of URL begins with ${code('http')}: <b>Open URLs</b>. Otherwise: <b>Copy to Clipboard</b>, then <b>Show Notification</b> ${code('Copied')}.</li></ol></details>
-    </section>
+  const send = `https://api.github.com/repos/${cfg.owner}/${cfg.repo}/issues/${n}/comments`;
+  const latest = `https://api.github.com/repos/${cfg.owner}/${cfg.repo}/issues/comments?sort=created&direction=desc&per_page=1`;
+  const copy = (k, label) => `<button class="btn" data-act="copyval" data-k="${k}">${label}</button>`;
+  if (!n) return `<section class="group"><h2>One-time setup</h2>
+      ${state.inboxErr ? `<p class="note">Your token needs one more permission:</p><ol class="steps plain">
+        <li>On GitHub, open <b>Settings › Developer settings › Personal access tokens › Fine-grained tokens</b>.</li>
+        <li>Open the token you use for Scan and choose <b>Edit</b>.</li>
+        <li>Under <b>Repository permissions</b>, set <b>Issues</b> to <b>Read and write</b>.</li>
+        <li>Save it, then come back here.</li></ol>` : '<p class="note">Getting your inbox ready…</p>'}
+      <button class="btn primary" data-act="inbox">${state.inboxErr ? 'I’ve done it, check again' : 'Set up'}</button></section>`;
+  return `<section class="group"><h2>iPhone: send to your PC</h2>
+      <p class="note">Makes a <b>Send to PC</b> button in the Share menu for links and text.</p>
+      <div class="btn-row">${copy('send', 'Copy address')}${copy('key', 'Copy key')}</div>
+      <ol class="steps plain">
+        <li>Open the <b>Shortcuts</b> app and tap <b>+</b>.</li>
+        <li>Tap the <b>ⓘ</b> button to open <b>Details</b>. Turn on <b>Show in Share Sheet</b>, then tap <b>Done</b>.</li>
+        <li>Tap <b>Search Actions</b>, type <b>Get Contents of URL</b> and tap it.</li>
+        <li>Tap <b>URL</b> in that action and paste the address (tap <b>Copy address</b> above first).</li>
+        <li>Tap <b>Show More</b>. Set <b>Method</b> to <b>POST</b>.</li>
+        <li>Under <b>Headers</b>, tap <b>Add new header</b>. Type <b>Authorization</b> as the key. For the value, paste the key (tap <b>Copy key</b> above first).</li>
+        <li>Set <b>Request Body</b> to <b>JSON</b>. Tap <b>Add new field</b> › <b>Text</b>. Type <b>body</b> as the key. For the value, tap it and choose <b>Shortcut Input</b>.</li>
+        <li>Tap the name at the top, rename it <b>Send to PC</b>, then tap <b>Done</b>.</li>
+      </ol>
+      <p class="note">To use it: in any app, tap <b>Share</b>, scroll down and tap <b>Send to PC</b>. It appears in Scan under <b>Links and text</b>.</p></section>
+    <section class="group"><h2>iPhone: get from your PC</h2>
+      <p class="note">Copies the latest link or text from your PC, ready to paste.</p>
+      <div class="btn-row">${copy('latest', 'Copy address')}${copy('key', 'Copy key')}</div>
+      <ol class="steps plain">
+        <li>In <b>Shortcuts</b>, tap <b>+</b>, add <b>Get Contents of URL</b> and paste this address.</li>
+        <li>Tap <b>Show More</b>. Under <b>Headers</b>, add <b>Authorization</b> with the key as before. Leave Method as <b>GET</b>.</li>
+        <li>Add <b>Get Item from List</b> (it says <b>First Item</b>).</li>
+        <li>Add <b>Get Dictionary Value</b>. Tap <b>Key</b> and type <b>body</b>.</li>
+        <li>Add <b>Copy to Clipboard</b>. Rename it <b>From PC</b> and tap <b>Done</b>.</li>
+      </ol></section>
     <section class="group"><h2>Computer</h2>
       <p class="note">Drag this to your bookmarks bar. Click it on any page to send that page, or the text you’ve highlighted, to your phone.</p>
       <p><a class="bookmarklet" href="${esc(mark)}" data-act="bookmarklet">Send to phone</a></p>
-      <p class="note">On Windows, run this once. Right-click any file and choose <b>Send to › Phone</b>. Two desktop shortcuts are added too: <b>Send clipboard to phone</b> (Ctrl+Alt+P) and <b>From phone</b> (Ctrl+Alt+O), which opens or copies the latest link or text from your phone, or downloads its latest file.</p>
+      <p class="note">On Windows, run this once. Right-click any file and choose <b>Send to › Phone</b>. Two desktop shortcuts are added too: <b>Send clipboard to phone</b> (Ctrl+Alt+P) and <b>From phone</b> (Ctrl+Alt+O).</p>
       <button class="btn" data-act="wininstall">Download the Windows installer</button>
     </section>`;
 }
 function windowsInstaller() {
   const head = `$ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-$Owner = '${cfg.owner}'; $Repo = '${cfg.repo}'; $Token = '${cfg.token}'
+$Owner = '${cfg.owner}'; $Repo = '${cfg.repo}'; $Token = '${cfg.token}'; $Inbox = ${cfg.inbox || 0}
 $Api = if ($env:SCAN_API) { $env:SCAN_API } else { 'https://api.github.com' }
 $Headers = @{ Authorization = "Bearer $Token"; Accept = 'application/vnd.github+json' }
 function RepoUrl([string]$path) { "$Api/repos/$Owner/$Repo/contents/$path" }
@@ -1140,7 +1168,8 @@ try {
   } else {
     $text = if ($env:SCAN_TEXT) { $env:SCAN_TEXT } else { Get-Clipboard -Raw }
     if (-not $text -or -not $text.Trim()) { Say 'There is nothing on the clipboard'; exit }
-    Put ('notes/' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff') + '.txt') ([Text.Encoding]::UTF8.GetBytes($text.Trim()))
+    $body = @{ body = $text.Trim() } | ConvertTo-Json
+    Invoke-RestMethod -Method Post -Uri "$Api/repos/$Owner/$Repo/issues/$Inbox/comments" -Headers $Headers -Body ([Text.Encoding]::UTF8.GetBytes($body)) -ContentType 'application/json; charset=utf-8' | Out-Null
     Say 'Sent to your phone'
   }
 } catch { Say ('Could not send: ' + $_.Exception.Message) }
@@ -1152,15 +1181,15 @@ function Key([string]$name) {
   if ($name -match '^(\\d{8})-(\\d{6})') { return $matches[1] + $matches[2] }
   return ''
 }
+function Stamp($t) { if ($t -is [string]) { $t = [DateTime]::Parse($t, [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::AdjustToUniversal -bor [Globalization.DateTimeStyles]::AssumeUniversal) }; return $t.ToLocalTime().ToString('yyyyMMddHHmmss') }
 try {
-  $n = List 'notes' | Sort-Object { Key $_.name }, name | Select-Object -Last 1
+  $c = $null
+  try { $c = @(Invoke-RestMethod -Uri "$Api/repos/$Owner/$Repo/issues/comments?sort=created&direction=desc&per_page=1" -Headers $Headers) | ForEach-Object { $_ } | Select-Object -First 1 } catch { }
   $f = List 'files' | Sort-Object { Key $_.name }, name | Select-Object -Last 1
-  if (-not $n -and -not $f) { Say 'Nothing from your phone yet'; exit }
+  if (-not $c -and -not $f) { Say 'Nothing from your phone yet'; exit }
   $raw = $Headers.Clone(); $raw.Accept = 'application/vnd.github.raw+json'
-  if ($n -and (-not $f -or (Key $n.name) -ge (Key $f.name))) {
-    $tmp = [IO.Path]::GetTempFileName()
-    Invoke-WebRequest -Uri (RepoUrl ('notes/' + [Uri]::EscapeDataString($n.name))) -Headers $raw -OutFile $tmp -UseBasicParsing
-    $text = [Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes($tmp)).Trim(); Remove-Item -LiteralPath $tmp
+  if ($c -and (-not $f -or (Stamp $c.created_at) -ge (Key $f.name))) {
+    $text = ([string]$c.body).Trim()
     if ($text -match '^https?://\\S+$') { if ($env:SCAN_TEST) { Write-Output "OPEN $text" } else { Start-Process $text } }
     else { if ($env:SCAN_TEST) { Write-Output "COPY $text" } else { Set-Clipboard -Value $text }; Say 'Copied to your clipboard' }
   } else {
@@ -1336,9 +1365,15 @@ app.addEventListener('click', async e => {
   else if (act === 'nopen' && state.notes[i]) openNote(state.notes[i]);
   else if (act === 'ndel' && state.notes[i]) deleteNote(state.notes[i]);
   else if (act === 'sendnote') sendTyped();
-  else if (act === 'shortcuts') openPage('shortcuts');
+  else if (act === 'shortcuts') { openPage('shortcuts'); setupInbox(); }
+  else if (act === 'inbox') setupInbox(true);
+  else if (act === 'copyval') {
+    const k = b.dataset.k, v = k === 'key' ? 'Bearer ' + cfg.token : k === 'send' ? `https://api.github.com/repos/${cfg.owner}/${cfg.repo}/issues/${cfg.inbox}/comments` : `https://api.github.com/repos/${cfg.owner}/${cfg.repo}/issues/comments?sort=created&direction=desc&per_page=1`;
+    try { await navigator.clipboard.writeText(v); toast(k === 'key' ? 'Key copied' : 'Address copied', 1400); } catch (er) { toast('Couldn’t copy'); }
+  }
   else if (act === 'copytoken') { try { await navigator.clipboard.writeText(cfg.token); toast('Token copied', 1200); } catch (er) { toast('Couldn’t copy the token'); } }
   else if (act === 'bookmarklet') { e.preventDefault(); toast('Drag it to your bookmarks bar'); }
+  else if (act === 'wininstall' && !cfg.inbox) { toast('Set up your inbox first, at the top of this page'); }
   else if (act === 'wininstall') { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([windowsInstaller()], { type: 'application/octet-stream' })); a.download = 'Install Scan shortcuts.cmd'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
   else if (act === 'refresh') loadFiles();
   else if (act === 'open' && f) openFile(f);

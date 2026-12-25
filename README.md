@@ -49,7 +49,7 @@ Open the app on each device, type `yourname/scan-files`, paste the token, and ta
 ## Phone and PC, both ways
 - **Links and text**: type or paste into **Link or text** and tap **Send**. It appears under **Links and text** on your other devices: tap a link to open it, tap text to copy it.
 - **Without opening Scan**: Settings › Shortcuts has the iPhone shortcuts (Send to PC, Send link to PC, From PC), a **Send to phone** bookmark button for your browser, and a Windows installer that adds **Send to › Phone** to the right-click menu, plus **Send clipboard to phone** (Ctrl+Alt+P) and **From phone** (Ctrl+Alt+O).
-- Links and text are stored as small files in the `notes` folder of your files repository.
+- Links and text are stored as comments on a private issue called **Scan inbox** in your files repository, so your token needs **Issues: Read and write** as well as Contents. Settings › Shortcuts walks you through it.
 
 ## Updating your apps
 Open **Settings › Update your apps** (or `update.html`). Connect once with a token that can write to your iq, scan and FlashCards repositories. Then pick the app, choose the zip, and tap **Update**: only new or changed files are sent, in one go. It checks the zip belongs to that app first.
