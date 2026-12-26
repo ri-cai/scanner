@@ -59,9 +59,14 @@ Open **Settings › Update your apps** (or `update.html`). Connect once with a t
 - **Open** shows PDFs, photos and text files inside Scan, with zoom, and remembers the page you were on.
 - Tap the arrow next to a file to **keep it offline**: a copy stays on this device (and is updated if the file changes), so it opens with no signal. Kept files say **· offline**. Settings shows the space they use and can remove them.
 
-## Storage and fresh starts
-Settings › Storage shows how big your files repository is, against GitHub's recommended 1 GB.
-GitHub keeps every version of every file, so deleting files in Scan doesn't make the repository smaller.
-With **automatic fresh starts** (set up with the scanner-control package), Scan's files move to a brand-new
-repository every 3 months, or sooner at 800 MB: only the files you have now are copied, and the old
-repository is deleted a week later, which frees the space. Your phone and PC follow automatically.
+## Storage
+Settings › Storage shows how big `scannerdata` is, against GitHub's recommended 1 GB. Deleted files still count,
+because GitHub keeps every version. When the bar turns red (800 MB), start a fresh repository on your PC:
+1. Open `scannerdata` › green **Code** button › **Download ZIP**, then unzip it (this has only your current files).
+2. `scannerdata` › **Settings** › rename it `scannerdata-old`.
+3. **+ › New repository** › name it `scannerdata` › **Private** › **Create repository**.
+4. **Issues › New issue**, title it `Scan inbox` and submit (it must be issue number 1, so your shortcuts keep working).
+5. **Add file › Upload files** › drag in the `files` folder (and `notes`, if there is one) from the download › **Commit changes**. Up to 100 files at a time.
+6. GitHub **Settings › Developer settings › Fine-grained tokens** › your Scan token › **Edit** › add the new `scannerdata` › **Save**.
+7. Open Scan and tap **Refresh** to check your files are there.
+8. `scannerdata-old` › **Settings** › **Delete this repository**. This is what frees the space. (Links and text stay with the old one, so copy any you need first.)
