@@ -412,6 +412,20 @@ async function removeFile(f) {
   if (!res.ok && res.status !== 404) throw await ghErr(res);
   if (isKept(f.name)) await keptDel(f.name);
 }
+// GitHub keeps old versions of everything. This starts the history again with just what's there now, so deleted
+// files stop showing in it. (GitHub may still keep hidden copies, so it doesn't free space.)
+async function eraseHistory() {
+  const info = await gh('GET', repoPath()); if (!info.ok) throw await ghErr(info);
+  const branch = (await info.json()).default_branch || 'main';
+  const ref = await gh('GET', repoPath() + '/git/ref/heads/' + encodeURIComponent(branch)); if (!ref.ok) throw await ghErr(ref);
+  const head = (await ref.json()).object.sha;
+  const cm = await gh('GET', repoPath() + '/git/commits/' + head); if (!cm.ok) throw await ghErr(cm);
+  const tree = (await cm.json()).tree.sha;
+  const fresh = await gh('POST', repoPath() + '/git/commits', { message: 'Start history again', tree, parents: [] }); if (!fresh.ok) throw await ghErr(fresh);
+  const sha = (await fresh.json()).sha;
+  const upd = await gh('PATCH', repoPath() + '/git/refs/heads/' + encodeURIComponent(branch), { sha, force: true }); if (!upd.ok) throw await ghErr(upd);
+}
+
 /* ---------- names, sizes and dates ---------- */
 const pad = n => String(n).padStart(2, '0');
 function stamp(d = new Date()) { return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`; }
@@ -1094,6 +1108,7 @@ function settingsHtml() {
     <section class="group"><h2>Shortcuts</h2><button class="btn" data-act="shortcuts">Phone and computer shortcuts</button></section>
     <section class="group"><h2>Apps</h2><a class="btn" href="update.html" style="display:grid;place-items:center;text-decoration:none;color:inherit">Update your apps</a></section>
     ${storageHtml()}
+    <section class="group"><h2>History</h2><p class="note">Files you delete still show in your repository’s history on GitHub. This hides them. It doesn’t free space, because GitHub may still keep hidden copies.</p><button class="btn" data-act="erase">Hide deleted files from the history</button></section>
     <section class="group"><button class="btn danger" data-act="disconnect">Disconnect this device</button></section>`;
 }
 function shortcutsHtml() {
@@ -1389,6 +1404,8 @@ app.addEventListener('click', async e => {
     let n = 0; for (const x of state.files.slice()) { try { await removeFile(x); n++; } catch (err) { toast(errText(err)); break; } } toast(`Deleted ${n} ${n === 1 ? 'file' : 'files'}`); loadFiles(); });
   else if (act === 'settings') openPage('settings');
   else if (act === 'back') goBack();
+  else if (act === 'erase') ask('Hide deleted files from the history?', 'Only the files in your list now will show in your repository’s history on GitHub. It doesn’t free space.', 'Hide them', async () => {
+    try { toast('Hiding…'); await eraseHistory(); toast('Done', 1500); } catch (err) { toast(errText(err)); } });
   else if (act === 'reconnect') openPage('connect');
   else if (act === 'disconnect') ask('Disconnect this device?', 'Your files stay on GitHub. Connect again any time with the repository and token.', 'Disconnect', () => { cfg = null; saveCfg(); state.files = []; state.online = null; toast('Disconnected', 1000); goHome(); });
   else if (act === 'confirm-yes') { const c = state.confirm, mv = $('#moveto'), v = mv ? mv.value : null; state.confirm = null; render(); if (c && c.run) { await c.run(v); render(); } }
