@@ -63,6 +63,8 @@ header.top h1 { flex: 1; margin: 0; font-size: 34px; font-weight: 700; letter-sp
 .group h2 { margin: 0; color: var(--muted); font-size: 15px; font-weight: 650; }
 .group .value { margin: 0; font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
 .group .note { margin: 0; color: var(--muted); font-size: 15px; }
+.group .value .note { font-size: 15px; font-weight: 400; }
+.meter { height: 10px; border-radius: 5px; background: var(--line); overflow: hidden; } .meter i { display: block; height: 100%; border-radius: 5px; background: var(--accent); min-width: 3px; } .meter i.warn { background: var(--danger); }
 .icon-btn { min-width: 44px; min-height: 44px; border: 0; border-radius: 12px; background: transparent; color: var(--muted); font-size: 15px; font-weight: 600; }
 .layout { display: grid; gap: 26px; }
 @media (min-width: 860px) { .layout { grid-template-columns: minmax(0, 1fr) 380px; align-items: start; } .layout .new { order: 2; position: sticky; top: 18px; } }
@@ -220,6 +222,9 @@ try { cfg = JSON.parse(localStorage.getItem(GH_KEY) || 'null'); } catch (e) { cf
 const connected = () => !!(cfg && cfg.token && cfg.owner && cfg.repo);
 const saveCfg = () => { try { if (cfg) localStorage.setItem(GH_KEY, JSON.stringify(cfg)); else localStorage.removeItem(GH_KEY); } catch (e) { /* blocked */ } };
 const repoPath = () => '/repos/' + encodeURIComponent(cfg.owner) + '/' + encodeURIComponent(cfg.repo);
+const ctlPath = () => '/repos/' + encodeURIComponent(cfg.owner) + '/' + encodeURIComponent(cfg.control);
+// With automatic fresh starts, links and text live in the control repository, which never moves.
+const inboxPath = () => (cfg.control ? ctlPath() : repoPath());
 const filePath = name => repoPath() + '/contents/' + FOLDER + '/' + encodeURIComponent(name);
 const notePath = name => repoPath() + '/contents/' + NOTES + '/' + encodeURIComponent(name);
 function gh(method, path, body, accept) {
@@ -234,7 +239,7 @@ function errText(e) {
   const s = e && e.status;
   if (s === 401) return 'GitHub didn’t accept the token. Make a new one and connect again.';
   if (s === 403) return /rate limit/i.test(e.message || '') ? 'GitHub is pausing requests for a moment. Try again shortly.' : 'The token can’t change that repository. Give it Contents: Read and write.';
-  if (s === 404) return 'Couldn’t find that repository, or the token can’t open it.';
+  if (s === 404) return cfg && cfg.control ? `Couldn’t open ${cfg.repo}. Check current.json in ${cfg.control} names your files repository, and your token covers all repositories in ${cfg.owner}.` : 'Couldn’t find that repository, or the token can’t open it.';
   if (s === 413 || s === 422) return 'GitHub couldn’t take that file. Files can be up to 25 MB.';
   if (!s) return 'Can’t reach GitHub. Check your internet connection.';
   return 'GitHub said no (' + s + '). Try again.';
@@ -246,12 +251,65 @@ function parseRepo(v) {
 }
 function toB64(bytes) { let bin = ''; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(bin); }
 
+/* ---------- automatic fresh starts: a small control repository says which files repository is current ---------- */
+async function readPointer(owner, control) {
+  const r = await gh('GET', '/repos/' + encodeURIComponent(owner) + '/' + encodeURIComponent(control) + '/contents/current.json', null, 'application/vnd.github.raw+json');
+  if (r.status === 404) return null;
+  if (!r.ok) throw await ghErr(r);
+  let p = null; try { p = JSON.parse(await r.text()); } catch (e) { return null; }
+  return p && typeof p.repo === 'string' && /^[A-Za-z0-9._-]{1,100}$/.test(p.repo) ? p : null;
+}
+let pointerAt = 0;
+async function syncPointer() {   // true if the files moved to a new repository
+  if (!cfg || !cfg.control) return false;
+  const p = await readPointer(cfg.owner, cfg.control);
+  pointerAt = Date.now();
+  if (!p) return false;
+  cfg.ptr = { since: p.since || '', every: +p.renewEveryDays || 90, atMB: +p.renewAtMB || 800, retiring: p.retiring || null };
+  const moved = p.repo !== cfg.repo;
+  cfg.repo = p.repo; saveCfg();
+  return moved;
+}
+// Before changing anything, make sure we're writing to the current repository (checked at most once a minute).
+async function ensureCurrent() { if (cfg.control && Date.now() - pointerAt > 60000) { try { return await syncPointer(); } catch (e) { return false; } } return false; }
+// Moving to automatic fresh starts: links and text in the old inbox (inside the files repository) move to the permanent one.
+async function adoptOldInbox() {
+  if (!cfg.control) return 0;
+  const res = await gh('GET', repoPath() + '/issues?state=open&per_page=100');
+  if (!res.ok) return 0;
+  const old = (await res.json()).find(i => i.title === INBOX_TITLE && !i.pull_request);
+  if (!old) return 0;
+  const list = [];
+  for (let pg = 1; pg <= 20; pg++) { const r = await gh('GET', repoPath() + '/issues/' + old.number + '/comments?per_page=100&page=' + pg); if (!r.ok) return 0; const got = await r.json(); list.push(...got); if (got.length < 100) break; }
+  const n = await inboxNumber(true);
+  let moved = 0;
+  for (const c of list) { const r = await gh('POST', inboxPath() + '/issues/' + n + '/comments', { body: c.body || '' }); if (r.ok) moved++; }
+  if (moved === list.length) await gh('PATCH', repoPath() + '/issues/' + old.number, { state: 'closed' });
+  return moved;
+}
+async function loadStorage() {
+  try {
+    if (cfg.control) await syncPointer();
+    const r = await gh('GET', repoPath()); if (!r.ok) throw await ghErr(r);
+    state.storage = { kb: (await r.json()).size || 0, at: Date.now() };
+    try { localStorage.setItem('scan-storage-v1', JSON.stringify(state.storage)); } catch (e) { /* full */ }
+  } catch (e) { if (!state.storage) { try { state.storage = JSON.parse(localStorage.getItem('scan-storage-v1') || 'null'); } catch (x) { state.storage = null; } } }
+  if (page() === 'settings') render();
+}
+async function freshNow() {
+  const info = await gh('GET', ctlPath()); if (!info.ok) throw await ghErr(info);
+  const branch = (await info.json()).default_branch || 'main';
+  const r = await gh('POST', ctlPath() + '/actions/workflows/renew.yml/dispatches', { ref: branch, inputs: { force: 'true' } });
+  if (!r.ok) { const e = await ghErr(r); if (e.status === 403 || e.status === 404) { const x = new Error('actions'); x.status = e.status; throw x; } throw e; }
+}
+
 /* ---------- files on GitHub ---------- */
 const state = { files: [], notes: [], noteDraft: '', loading: false, busy: '', pages: [], sources: {}, name: '', docLook: false, size: (() => { try { return localStorage.getItem('scan-size') || 'normal'; } catch (e) { return 'normal'; } })(), confirm: null, online: null };
 async function loadFiles() {
   if (!connected()) return;
   state.loading = true;
   try {
+    if (cfg.control) { try { await syncPointer(); } catch (e) { if (e && e.status === 401) throw e; } }
     const res = await gh('GET', repoPath() + '/contents/' + FOLDER);
     if (res.status === 404) {
       // An empty folder doesn't exist yet; check the repository itself is there.
@@ -280,18 +338,18 @@ const INBOX_TITLE = 'Scan inbox';
 function issuesErr(e) { if (e && (e.status === 403 || e.status === 404 || e.status === 410)) { const x = new Error('issues'); x.status = e.status; return x; } return e; }
 async function inboxNumber(create) {
   if (cfg.inbox) return cfg.inbox;
-  const res = await gh('GET', repoPath() + '/issues?state=all&per_page=100');
+  const res = await gh('GET', inboxPath() + '/issues?state=all&per_page=100');
   if (!res.ok) throw issuesErr(await ghErr(res));
   const hit = (await res.json()).find(i => i.title === INBOX_TITLE && !i.pull_request);
   if (hit) { cfg.inbox = hit.number; saveCfg(); return hit.number; }
   if (!create) return 0;
-  const c = await gh('POST', repoPath() + '/issues', { title: INBOX_TITLE, body: 'Links and text sent with Scan. Keep this open.' });
+  const c = await gh('POST', inboxPath() + '/issues', { title: INBOX_TITLE, body: 'Links and text sent with Scan. Keep this open.' });
   if (!c.ok) throw issuesErr(await ghErr(c));
   cfg.inbox = (await c.json()).number; saveCfg(); return cfg.inbox;
 }
 async function loadNotes() {
   const out = [];
-  const res = await gh('GET', repoPath() + '/issues/comments?sort=created&direction=desc&per_page=40');
+  const res = await gh('GET', inboxPath() + '/issues/comments?sort=created&direction=desc&per_page=40');
   if (res.ok) { for (const c of await res.json()) if (!cfg.inbox || String(c.issue_url || '').endsWith('/issues/' + cfg.inbox)) out.push({ id: c.id, text: c.body || '', at: Date.parse(c.created_at) || 0, kind: 'c' }); state.noteAccess = true; }
   else if ([403, 404, 410].includes(res.status)) state.noteAccess = false;
   else throw await ghErr(res);
@@ -310,7 +368,7 @@ async function sendNote(text) {
   const t = String(text || '').trim();
   if (!t) return false;
   const n = await inboxNumber(true);
-  const res = await gh('POST', repoPath() + '/issues/' + n + '/comments', { body: t });
+  const res = await gh('POST', inboxPath() + '/issues/' + n + '/comments', { body: t });
   if (!res.ok) { const e = await ghErr(res); if (e.status === 404 || e.status === 410) { cfg.inbox = 0; saveCfg(); } throw issuesErr(e); }
   const c = await res.json();
   state.notes = [{ id: c.id, text: t, at: Date.parse(c.created_at) || Date.now(), kind: 'c' }, ...state.notes];
@@ -319,7 +377,7 @@ async function sendNote(text) {
 }
 async function deleteNote(n) {
   try {
-    const r = n.kind === 'c' ? await gh('DELETE', repoPath() + '/issues/comments/' + n.id) : await gh('DELETE', notePath(n.name), { message: 'Delete note', sha: n.sha });
+    const r = n.kind === 'c' ? await gh('DELETE', inboxPath() + '/issues/comments/' + n.id) : await gh('DELETE', notePath(n.name), { message: 'Delete note', sha: n.sha });
     if (!r.ok && r.status !== 404) throw await ghErr(r);
   } catch (e) { toast(errText(e)); return; }
   state.notes = state.notes.filter(x => x !== n);
@@ -330,7 +388,7 @@ async function openNote(n) {
   if (isLink(n.text)) { window.open(n.text.trim(), '_blank', 'noopener'); return; }
   try { await navigator.clipboard.writeText(n.text); toast('Copied', 1200); } catch (e) { toast('Couldn’t copy. Press and hold the text instead.'); }
 }
-// Opened as https://…/scan/#send=… (from the bookmark button): send it, then close that little window.
+// Opened as https://…/scanner/#send=… (from the bookmark button): send it, then close that little window.
 async function sendFromLink() {
   const m = location.hash.match(/^#send=([\s\S]*)$/);
   if (!m) return;
@@ -387,6 +445,7 @@ function restoreList() {
 }
 async function upload(name, bytes) {
   if (bytes.length > MAX_FILE) throw Object.assign(new Error('too big'), { status: 413 });
+  await ensureCurrent();
   const res = await gh('PUT', filePath(name), { message: 'Add ' + name, content: toB64(bytes) });
   if (!res.ok) throw await ghErr(res);
 }
@@ -396,23 +455,15 @@ async function download(f) {
   return new File([await res.blob()], displayName(f.name), { type: mimeOf(f.name) });
 }
 async function removeFile(f) {
-  const res = await gh('DELETE', filePath(f.name), { message: 'Delete ' + f.name, sha: f.sha });
+  let sha = f.sha;
+  if (await ensureCurrent()) {   // the files just moved: delete the copy in the new repository
+    const r = await gh('GET', filePath(f.name)); if (r.status === 404) return; if (!r.ok) throw await ghErr(r);
+    sha = (await r.json()).sha;
+  }
+  const res = await gh('DELETE', filePath(f.name), { message: 'Delete ' + f.name, sha });
   if (!res.ok && res.status !== 404) throw await ghErr(res);
   if (isKept(f.name)) await keptDel(f.name);
 }
-// GitHub keeps old versions of everything; this starts the history again with just what's there now.
-async function eraseHistory() {
-  const info = await gh('GET', repoPath()); if (!info.ok) throw await ghErr(info);
-  const branch = (await info.json()).default_branch || 'main';
-  const ref = await gh('GET', repoPath() + '/git/ref/heads/' + encodeURIComponent(branch)); if (!ref.ok) throw await ghErr(ref);
-  const head = (await ref.json()).object.sha;
-  const cm = await gh('GET', repoPath() + '/git/commits/' + head); if (!cm.ok) throw await ghErr(cm);
-  const tree = (await cm.json()).tree.sha;
-  const fresh = await gh('POST', repoPath() + '/git/commits', { message: 'Start history again', tree, parents: [] }); if (!fresh.ok) throw await ghErr(fresh);
-  const sha = (await fresh.json()).sha;
-  const upd = await gh('PATCH', repoPath() + '/git/refs/heads/' + encodeURIComponent(branch), { sha, force: true }); if (!upd.ok) throw await ghErr(upd);
-}
-
 /* ---------- names, sizes and dates ---------- */
 const pad = n => String(n).padStart(2, '0');
 function stamp(d = new Date()) { return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`; }
@@ -1018,7 +1069,7 @@ function ask(title, message, confirmLabel, run, danger = true) { state.confirm =
 function setupHtml(first) {
   return `<section class="setup">
     ${first ? '<h2>Connect your GitHub</h2><p>Scans and files go to a private repository of yours. The setup guide shows what to type here.</p>' : ''}
-    <label class="field"><span>Repository</span><input type="text" id="repo" placeholder="yourname/scan-files" autocapitalize="off" autocomplete="off" spellcheck="false" value="${esc(cfg ? cfg.owner + '/' + cfg.repo : '')}"></label>
+    <label class="field"><span>Repository</span><input type="text" id="repo" placeholder="yourname/scannerdata" autocapitalize="off" autocomplete="off" spellcheck="false" value="${esc(cfg ? cfg.owner + '/' + cfg.repo : '')}"></label>
     <label class="field"><span>Access token</span><input type="password" id="token" placeholder="github_pat_…" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
     <button class="btn primary big" data-act="connect">Connect</button>
   </section>`;
@@ -1084,19 +1135,33 @@ function filesHtml() {
     ${state.files.length > 1 ? '<button class="btn quiet" data-act="delete-all">Delete everything</button>' : ''}
   </section>`;
 }
+const fmtDay = iso => { const d = new Date(iso + 'T12:00:00'); return isNaN(d) ? '' : d.toLocaleDateString(undefined, { day: 'numeric', month: 'long' }); };
+const addDays = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+function storageHtml() {
+  const st = state.storage, mb = st ? st.kb / 1024 : null, full = mb !== null ? Math.min(100, mb / 1024 * 100) : 0;
+  const meter = st ? `<div class="meter" role="img" aria-label="${Math.round(full)}% of 1 GB"><i style="width:${full.toFixed(1)}%" class="${mb >= 800 ? 'warn' : ''}"></i></div>
+    <p class="value">${mb < 1 ? 'Under 1 MB' : mb < 1000 ? Math.round(mb) + ' MB' : (mb / 1024).toFixed(2) + ' GB'} <span class="note">of GitHub’s recommended 1 GB</span></p>` : '<p class="note">Checking…</p>';
+  if (cfg.control) {
+    const p = cfg.ptr || {}, every = p.every || 90, next = p.since ? addDays(p.since, every) : '';
+    const plan = p.retiring ? `A fresh start is under way: the previous storage is removed on ${esc(fmtDay(addDays(p.retiring.switched, 7)))}.`
+      : `Fresh start every ${every % 30 === 0 ? every / 30 + ' months' : every + ' days'}, or sooner at ${p.atMB || 800} MB${next ? ` (next around ${esc(fmtDay(next))})` : ''}. Your files carry over; deleted ones are left behind, which frees their space.`;
+    return `<section class="group"><h2>Storage</h2>${meter}<p class="note">${plan}</p><button class="btn" data-act="freshnow"${p.retiring ? ' disabled' : ''}>Start fresh now</button></section>`;
+  }
+  return `<section class="group"><h2>Storage</h2>${meter}<p class="note">Deleted files still count here, because GitHub keeps every version. Automatic fresh starts free that space: see the README.</p></section>`;
+}
 function settingsHtml() {
-  return `<section class="group"><h2>Repository</h2><p class="value">${esc(cfg.owner + '/' + cfg.repo)}</p><button class="btn" data-act="reconnect">Change repository or token</button></section>
+  return `<section class="group"><h2>Repository</h2><p class="value">${esc(cfg.owner + '/' + (cfg.control || cfg.repo))}</p>${cfg.control ? `<p class="note">Files are in ${esc(cfg.repo)} right now.</p>` : ''}<button class="btn" data-act="reconnect">Change repository or token</button></section>
     ${Object.keys(keptMeta).length ? `<section class="group"><h2>Offline</h2><p class="value">${Object.keys(keptMeta).length === 1 ? '1 file' : Object.keys(keptMeta).length + ' files'}, ${esc(sizeOf(Object.values(keptMeta).reduce((t, m) => t + (m.size || 0), 0)))}</p><button class="btn" data-act="unkeep-all">Remove offline copies</button></section>` : ''}
     <section class="group"><h2>Shortcuts</h2><button class="btn" data-act="shortcuts">Phone and computer shortcuts</button></section>
     <section class="group"><h2>Apps</h2><a class="btn" href="update.html" style="display:grid;place-items:center;text-decoration:none;color:inherit">Update your apps</a></section>
-    <section class="group"><h2>Storage</h2><p class="note">Removes old copies of deleted files from GitHub for good.</p><button class="btn" data-act="erase">Erase deleted files from the history</button></section>
+    ${storageHtml()}
     <section class="group"><button class="btn danger" data-act="disconnect">Disconnect this device</button></section>`;
 }
 function shortcutsHtml() {
   const base = location.origin + location.pathname, n = cfg.inbox;
   const mark = `javascript:(function(){var s=String(window.getSelection()).trim();window.open('${base}#send='+encodeURIComponent(s||location.href),'scansend','width=420,height=300');})();`;
-  const send = `https://api.github.com/repos/${cfg.owner}/${cfg.repo}/issues/${n}/comments`;
-  const latest = `https://api.github.com/repos/${cfg.owner}/${cfg.repo}/issues/comments?sort=created&direction=desc&per_page=1`;
+  const send = `https://api.github.com${inboxPath()}/issues/${n}/comments`;
+  const latest = `https://api.github.com${inboxPath()}/issues/comments?sort=created&direction=desc&per_page=1`;
   const copy = (k, label) => `<button class="btn" data-act="copyval" data-k="${k}">${label}</button>`;
   if (!n) return `<section class="group"><h2>One-time setup</h2>
       ${state.inboxErr ? `<p class="note">Your token needs one more permission:</p><ol class="steps plain">
@@ -1139,9 +1204,19 @@ function shortcutsHtml() {
 function windowsInstaller() {
   const head = `$ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-$Owner = '${cfg.owner}'; $Repo = '${cfg.repo}'; $Token = '${cfg.token}'; $Inbox = ${cfg.inbox || 0}
+$Owner = '${cfg.owner}'; $Repo = '${cfg.repo}'; $Control = '${cfg.control || ''}'; $Token = '${cfg.token}'; $Inbox = ${cfg.inbox || 0}
 $Api = if ($env:SCAN_API) { $env:SCAN_API } else { 'https://api.github.com' }
 $Headers = @{ Authorization = "Bearer $Token"; Accept = 'application/vnd.github+json' }
+if ($Control) {
+  # Automatic fresh starts: ask the control repository which files repository is current.
+  try {
+    $ptrHeaders = $Headers.Clone(); $ptrHeaders.Accept = 'application/vnd.github.raw+json'
+    $p = Invoke-RestMethod -Uri "$Api/repos/$Owner/$Control/contents/current.json" -Headers $ptrHeaders
+    if ($p -is [string]) { $p = $p | ConvertFrom-Json }
+    if ($p.repo) { $Repo = [string]$p.repo }
+  } catch { }
+}
+$InboxRepo = if ($Control) { $Control } else { $Repo }
 function RepoUrl([string]$path) { "$Api/repos/$Owner/$Repo/contents/$path" }
 function Say([string]$msg) {
   if ($env:SCAN_TEST) { Write-Output "SAY $msg"; return }
@@ -1169,7 +1244,7 @@ try {
     $text = if ($env:SCAN_TEXT) { $env:SCAN_TEXT } else { Get-Clipboard -Raw }
     if (-not $text -or -not $text.Trim()) { Say 'There is nothing on the clipboard'; exit }
     $body = @{ body = $text.Trim() } | ConvertTo-Json
-    Invoke-RestMethod -Method Post -Uri "$Api/repos/$Owner/$Repo/issues/$Inbox/comments" -Headers $Headers -Body ([Text.Encoding]::UTF8.GetBytes($body)) -ContentType 'application/json; charset=utf-8' | Out-Null
+    Invoke-RestMethod -Method Post -Uri "$Api/repos/$Owner/$InboxRepo/issues/$Inbox/comments" -Headers $Headers -Body ([Text.Encoding]::UTF8.GetBytes($body)) -ContentType 'application/json; charset=utf-8' | Out-Null
     Say 'Sent to your phone'
   }
 } catch { Say ('Could not send: ' + $_.Exception.Message) }
@@ -1184,7 +1259,7 @@ function Key([string]$name) {
 function Stamp($t) { if ($t -is [string]) { $t = [DateTime]::Parse($t, [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::AdjustToUniversal -bor [Globalization.DateTimeStyles]::AssumeUniversal) }; return $t.ToLocalTime().ToString('yyyyMMddHHmmss') }
 try {
   $c = $null
-  try { $c = @(Invoke-RestMethod -Uri "$Api/repos/$Owner/$Repo/issues/comments?sort=created&direction=desc&per_page=1" -Headers $Headers) | ForEach-Object { $_ } | Select-Object -First 1 } catch { }
+  try { $c = @(Invoke-RestMethod -Uri "$Api/repos/$Owner/$InboxRepo/issues/comments?sort=created&direction=desc&per_page=1" -Headers $Headers) | ForEach-Object { $_ } | Select-Object -First 1 } catch { }
   $f = List 'files' | Sort-Object { Key $_.name }, name | Select-Object -Last 1
   if (-not $c -and -not $f) { Say 'Nothing from your phone yet'; exit }
   $raw = $Headers.Clone(); $raw.Accept = 'application/vnd.github.raw+json'
@@ -1270,6 +1345,7 @@ function renderPage() {
 window.addEventListener('hashchange', () => {
   if (location.hash.startsWith('#send=')) { sendFromLink(); return; }
   if (page() === 'home') navDepth = 0; else if (page() === 'settings' && navDepth > 1) navDepth = 1;
+  if (page() === 'settings' && connected()) loadStorage();
   render();
   window.scrollTo(0, 0);
 });
@@ -1368,7 +1444,7 @@ app.addEventListener('click', async e => {
   else if (act === 'shortcuts') { openPage('shortcuts'); setupInbox(); }
   else if (act === 'inbox') setupInbox(true);
   else if (act === 'copyval') {
-    const k = b.dataset.k, v = k === 'key' ? 'Bearer ' + cfg.token : k === 'send' ? `https://api.github.com/repos/${cfg.owner}/${cfg.repo}/issues/${cfg.inbox}/comments` : `https://api.github.com/repos/${cfg.owner}/${cfg.repo}/issues/comments?sort=created&direction=desc&per_page=1`;
+    const k = b.dataset.k, v = k === 'key' ? 'Bearer ' + cfg.token : k === 'send' ? `https://api.github.com${inboxPath()}/issues/${cfg.inbox}/comments` : `https://api.github.com${inboxPath()}/issues/comments?sort=created&direction=desc&per_page=1`;
     try { await navigator.clipboard.writeText(v); toast(k === 'key' ? 'Key copied' : 'Address copied', 1400); } catch (er) { toast('Couldn’t copy'); }
   }
   else if (act === 'copytoken') { try { await navigator.clipboard.writeText(cfg.token); toast('Token copied', 1200); } catch (er) { toast('Couldn’t copy the token'); } }
@@ -1378,33 +1454,41 @@ app.addEventListener('click', async e => {
   else if (act === 'refresh') loadFiles();
   else if (act === 'open' && f) openFile(f);
   else if (act === 'save' && f) saveFile(f);
-  else if (act === 'delete' && f) ask(`Delete ${displayName(f.name)}?`, 'It’s removed from every device. To remove old copies from GitHub’s history too, use Settings › Erase deleted files from the history.', 'Delete', async () => {
+  else if (act === 'delete' && f) ask(`Delete ${displayName(f.name)}?`, cfg.control ? 'It’s removed from every device. Its space is freed at the next fresh start.' : 'It’s removed from every device.', 'Delete', async () => {
     try { await removeFile(f); toast('Deleted'); } catch (err) { toast(errText(err)); } loadFiles(); });
   else if (act === 'delete-all') ask(`Delete all ${state.files.length} files?`, 'They’re removed from every device.', 'Delete everything', async () => {
     let n = 0; for (const x of state.files.slice()) { try { await removeFile(x); n++; } catch (err) { toast(errText(err)); break; } } toast(`Deleted ${n} ${n === 1 ? 'file' : 'files'}`); loadFiles(); });
   else if (act === 'settings') openPage('settings');
   else if (act === 'back') goBack();
-  else if (act === 'erase') ask('Erase deleted files from the history?', 'GitHub will only keep the files you can see in the list now. Older versions and deleted files are gone for good.', 'Erase the history', async () => {
-    try { toast('Erasing…'); await eraseHistory(); toast('History erased'); } catch (err) { toast(errText(err)); } });
+  else if (act === 'freshnow') ask('Start fresh now?', 'Scan copies the files you have now into new storage on GitHub. The old storage, with all its deleted files, is removed a week later.', 'Start fresh', async () => {
+    try { await freshNow(); toast('Started. It takes a few minutes.', 4000); } catch (err) { toast(err && err.message === 'actions' ? `Your token needs Actions: Read and write for this. Or run it on GitHub: ${cfg.control} › Actions › Renew Scan storage.` : errText(err), 6000); } });
   else if (act === 'reconnect') openPage('connect');
   else if (act === 'disconnect') ask('Disconnect this device?', 'Your files stay on GitHub. Connect again any time with the repository and token.', 'Disconnect', () => { cfg = null; saveCfg(); state.files = []; state.online = null; toast('Disconnected', 1000); goHome(); });
   else if (act === 'confirm-yes') { const c = state.confirm, mv = $('#moveto'), v = mv ? mv.value : null; state.confirm = null; render(); if (c && c.run) { await c.run(v); render(); } }
   else if (act === 'confirm-no') { state.confirm = null; render(); }
   else if (act === 'connect') {
     const repo = parseRepo($('#repo').value), token = $('#token').value.trim();
-    if (!repo) { toast('Type the repository as yourname/scan-files.'); return; }
+    if (!repo) { toast('Type the repository as yourname/scannerdata.'); return; }
     if (!/^(github_pat_|ghp_)[A-Za-z0-9_]{20,}$/.test(token)) { toast('That doesn’t look like a GitHub token. It starts with github_pat_.'); return; }
     const prev = cfg;
     cfg = { owner: repo.owner, repo: repo.repo, token };
     try {
-      const res = await gh('GET', repoPath());
+      let res = await gh('GET', repoPath());
       if (!res.ok) throw await ghErr(res);
-      const info = await res.json();
+      let info = await res.json();
+      const ptr = await readPointer(repo.owner, repo.repo);
+      if (ptr) {   // a control repository: the files live in the repository it points to
+        cfg = { owner: repo.owner, control: repo.repo, repo: ptr.repo, token };
+        res = await gh('GET', repoPath()); if (!res.ok) throw await ghErr(res);
+        if ((await res.json()).private === false) info = { private: false };
+        await syncPointer();
+      }
       saveCfg();
       if (page() !== 'home') goHome();
       state.online = null;
       if (info.private === false) toast('That repository is public. Make it private on GitHub.');
-      loadFiles();
+      const adopting = !!cfg.control;
+      loadFiles().then(() => (adopting ? adoptOldInbox() : 0)).then(n => { if (n) { toast(`Moved ${n === 1 ? '1 link or text' : n + ' links and texts'} to the new inbox`, 3500); return loadNotes().then(render); } }).catch(() => {});
     } catch (err) { cfg = prev; toast(errText(err)); }
     render();
   }

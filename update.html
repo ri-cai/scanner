@@ -95,7 +95,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 <script>
 (() => {
 'use strict';
-const APPS = [{ id: 'iq', name: 'IQ', repo: 'iq', title: 'IQ' }, { id: 'scan', name: 'Scan', repo: 'scan', title: 'Scan' }, { id: 'fc', name: 'Flashcards', repo: 'FlashCards', title: 'Flashcards' }, { id: 'focus', name: 'Focus', repo: 'focus', title: 'Focus' }];
+const APPS = [{ id: 'iq', name: 'IQ', repo: 'iq', title: 'IQ' }, { id: 'scan', name: 'Scan', repo: 'scanner', title: 'Scan' }, { id: 'fc', name: 'Flashcards', repo: 'FlashCards', title: 'Flashcards' }, { id: 'focus', name: 'Focus', repo: 'focus', title: 'Focus' }];
 const KEY = 'updater-v1';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -200,7 +200,7 @@ function setupHtml() {
   return `<header class="top"><h1>Update</h1></header>
     <section class="card"><h2>Connect to GitHub</h2>
       <ol class="steps"><li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub’s new token page</a>.</li>
-        <li>Repository access: <b>Only select repositories</b>, then pick <b>iq</b>, <b>scan</b>, <b>FlashCards</b> and <b>focus</b>.</li>
+        <li>Repository access: <b>Only select repositories</b>, then pick <b>iq</b>, <b>scanner</b>, <b>FlashCards</b> and <b>focus</b>.</li>
         <li>Permissions: set <b>Contents</b> to <b>Read and write</b>. Generate the token and copy it.</li></ol>
       <input type="password" id="tok" placeholder="Paste the token" autocomplete="off" autocapitalize="off" spellcheck="false">
       ${st.err ? `<p class="warn">${esc(st.err)}</p>` : ''}

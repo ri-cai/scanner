@@ -7,23 +7,23 @@ An all-in-one scanner, PDF maker and file transfer for your phone and computer. 
 You already know the routine from Flashcards. It takes about 5 minutes, and is easiest on a computer.
 
 ### 1. Put the app online
-1. On GitHub, click **+ › New repository**. Name it `scan`, choose **Public**, and click **Create repository**.
+1. On GitHub, click **+ › New repository**. Name it `scanner`, choose **Public**, and click **Create repository**.
 2. Click **uploading an existing file**, drag in all 13 files from this folder (the app, its two PDF tools and their licences, and the icons), and click **Commit changes**.
 3. Go to **Settings › Pages**. Under **Build and deployment**, set **Source** to **Deploy from a branch**, choose **main** and **/(root)**, and click **Save**.
-4. After a minute or two the app is at `https://yourname.github.io/scan/`. On your iPhone, open it in Safari or Edge and tap **Share › Add to Home Screen**.
+4. After a minute or two the app is at `https://yourname.github.io/scanner/`. On your iPhone, open it in Safari or Edge and tap **Share › Add to Home Screen**.
 
 ### 2. Make a private repository for your files
-Click **+ › New repository**. Name it `scan-files`, choose **Private**, tick **Add a README file**, and click **Create repository**.
+Click **+ › New repository**. Name it `scannerdata`, choose **Private**, tick **Add a README file**, and click **Create repository**.
 
 ### 3. Let your token open it
 You can reuse your Flashcards token, which stays exactly the same:
 1. Click your profile picture, then **Settings › Developer settings › Personal access tokens › Fine-grained tokens**, and click your Flashcards token.
-2. Click **Edit**. Under **Repository access**, add `scan-files` next to `flashcards-data`, then save.
+2. Click **Edit**. Under **Repository access**, add `scannerdata` next to `flashcards-data`, then save.
 
-(Or make a new token the same way as before: only `scan-files`, with **Contents: Read and write**.)
+(Or make a new token the same way as before: only `scannerdata`, with **Contents: Read and write**.)
 
 ### 4. Connect your phone and computer
-Open the app on each device, type `yourname/scan-files`, paste the token, and tap **Connect**.
+Open the app on each device, type `yourname/scannerdata`, paste the token, and tap **Connect**.
 
 ## Using it
 
@@ -58,3 +58,10 @@ Open **Settings › Update your apps** (or `update.html`). Connect once with a t
 ## Reading without internet
 - **Open** shows PDFs, photos and text files inside Scan, with zoom, and remembers the page you were on.
 - Tap the arrow next to a file to **keep it offline**: a copy stays on this device (and is updated if the file changes), so it opens with no signal. Kept files say **· offline**. Settings shows the space they use and can remove them.
+
+## Storage and fresh starts
+Settings › Storage shows how big your files repository is, against GitHub's recommended 1 GB.
+GitHub keeps every version of every file, so deleting files in Scan doesn't make the repository smaller.
+With **automatic fresh starts** (set up with the scanner-control package), Scan's files move to a brand-new
+repository every 3 months, or sooner at 800 MB: only the files you have now are copied, and the old
+repository is deleted a week later, which frees the space. Your phone and PC follow automatically.
